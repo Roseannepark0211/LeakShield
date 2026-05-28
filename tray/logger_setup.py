@@ -1,19 +1,20 @@
-"""Logging configuration for IP_cover."""
+"""Logging configuration for LeakShield."""
 
 import logging
 from pathlib import Path
-
-
 
 
 def setup_logger(config: dict) -> logging.Logger:
     """Configure logging to file and console."""
     log_dir = Path(__file__).parent.parent / config.get("log_dir", "logs")
     log_dir.mkdir(exist_ok=True)
-    log_file = log_dir / config.get("log_file", "ip_cover.log")
+    log_file = log_dir / config.get("log_file", "leakshield.log")
 
-    logger = logging.getLogger("ip_cover")
+    logger = logging.getLogger("leakshield")
     logger.setLevel(logging.DEBUG)
+
+    # Clear existing handlers to prevent accumulation
+    logger.handlers.clear()
 
     # File handler
     fh = logging.FileHandler(log_file, encoding="utf-8")

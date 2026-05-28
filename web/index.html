@@ -466,6 +466,18 @@ let apiConnected=false;
 
 function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
 
+function escapeHtml(s){
+  const d=document.createElement('div');
+  d.textContent=s;
+  return d.innerHTML;
+}
+
+function fetchWithTimeout(url,opts={},ms=5000){
+  const c=new AbortController();
+  const t=setTimeout(()=>c.abort(),ms);
+  return fetch(url,{...opts,signal:c.signal}).finally(()=>clearTimeout(t));
+}
+
 function typewriter(el,text,speed){
   el.innerHTML='';
   const chars=text.split('');
@@ -612,7 +624,7 @@ setInterval(checkApiStatus,10000);
 async function fetchIP(){
   // Try international service first (works with proxy)
   try{
-    const res=await fetch('https://api.ipify.org?format=json',{timeout:5000});
+    const res=await fetchWithTimeout('https://api.ipify.org?format=json',{},5000);
     if(res.ok){
       const data=await res.json();
       return data.ip;
@@ -620,7 +632,7 @@ async function fetchIP(){
   }catch(e){}
   // Fallback to domestic service (works without proxy in China)
   try{
-    const res=await fetch('https://ip.3322.net',{timeout:5000});
+    const res=await fetchWithTimeout('https://ip.3322.net',{},5000);
     if(res.ok){
       const text=await res.text();
       const ip=text.trim();
@@ -633,7 +645,7 @@ async function fetchIP(){
 async function fetchDirectIP(){
   // Get real direct IP using domestic service (no proxy)
   try{
-    const res=await fetch('https://ip.3322.net',{timeout:5000});
+    const res=await fetchWithTimeout('https://ip.3322.net',{},5000);
     if(res.ok){
       const text=await res.text();
       const ip=text.trim();
@@ -641,7 +653,7 @@ async function fetchDirectIP(){
     }
   }catch(e){}
   try{
-    const res=await fetch('https://myip.ipip.net',{timeout:5000});
+    const res=await fetchWithTimeout('https://myip.ipip.net',{},5000);
     if(res.ok){
       const text=await res.text();
       const match=text.match(/(\d+\.\d+\.\d+\.\d+)/);
@@ -671,7 +683,7 @@ async function fetchGeo(ip){
   }catch(e){}
   // Fallback to ip-api.com (HTTP only, may be blocked)
   try{
-    const res=await fetch('http://ip-api.com/json/'+encodeURIComponent(ip)+'?fields=status,country,countryCode,regionName,city,isp,org,as,query');
+    const res=await fetchWithTimeout('https://ip-api.com/json/'+encodeURIComponent(ip)+'?fields=status,country,countryCode,regionName,city,isp,org,as,query',{},10000);
     if(res.ok) return await res.json();
   }catch(e){}
   throw new Error('所有Geo API不可用');
@@ -679,7 +691,7 @@ async function fetchGeo(ip){
 
 async function testProxyFunctionality(){
   try{
-    const res=await fetch('https://www.google.com',{mode:'no-cors',timeout:8000});
+    const res=await fetchWithTimeout('https://www.google.com',{mode:'no-cors'},8000);
     return true;
   }catch(e){
     return false;
@@ -730,9 +742,9 @@ async function detectDNSLeak(){
   const q=encodeURIComponent('google.com');
   // Try Cloudflare DoH first
   try{
-    const res=await fetch('https://cloudflare-dns.com/dns-query?name='+q+'&type=A',{
-      headers:{'Accept':'application/dns-json'},timeout:5000
-    });
+    const res=await fetchWithTimeout('https://cloudflare-dns.com/dns-query?name='+q+'&type=A',{
+      headers:{'Accept':'application/dns-json'}
+    },5000);
     if(res.ok){
       const data=await res.json();
       const answers=(data.Answer||[]).map(a=>a.data).filter(d=>/^\d+\.\d+\.\d+\.\d+$/.test(d));
@@ -741,9 +753,9 @@ async function detectDNSLeak(){
   }catch(e){}
   // Fallback to Tencent DoH (domestic, works in China)
   try{
-    const res=await fetch('https://doh.pub/dns-query?name='+q+'&type=A',{
-      headers:{'Accept':'application/dns-json'},timeout:5000
-    });
+    const res=await fetchWithTimeout('https://doh.pub/dns-query?name='+q+'&type=A',{
+      headers:{'Accept':'application/dns-json'}
+    },5000);
     if(res.ok){
       const data=await res.json();
       const answers=(data.Answer||[]).map(a=>a.data).filter(d=>/^\d+\.\d+\.\d+\.\d+$/.test(d));
@@ -826,12 +838,12 @@ async function runDetection(){
       // IP相同，测试代理是否能访问被墙网站（透明代理模式）
       const proxyWorking=await testProxyFunctionality();
       if(proxyWorking){
-        document.getElementById('leakInfo').innerHTML='<span class="text-safe">代理正常</span> — 出口IP: '+proxyIP+'（透明代理模式）<br><span class="text-dim">注：系统全局代理导致直连检测也走代理，后续WebRTC检测可发现真实IP泄漏</span>';
+        document.getElementById('leakInfo').innerHTML='<span class="text-safe">代理正常</span> — 出口IP: '+escapeHtml(proxyIP)+'（透明代理模式）<br><span class="text-dim">注：系统全局代理导致直连检测也走代理，后续WebRTC检测可发现真实IP泄漏</span>';
         setBadge('badgeLeak','safe','安全');
         document.getElementById('cardLeak').classList.add('safe');
       }else{
         leakDetected=true;
-        document.getElementById('leakInfo').innerHTML='<span class="text-danger">检测到泄漏</span> — 直连IP与代理IP相同，代理未生效';
+        document.getElementById('leakInfo').innerHTML='<span class="text-danger">检测到泄漏</span> — 直连IP与代理IP相同('+escapeHtml(proxyIP)+')，代理未生效';
         setBadge('badgeLeak','danger','泄漏');
         document.getElementById('cardLeak').classList.add('danger');
         issues.push('你的真实IP与代理出口IP相同，VPN/代理可能未生效。');
@@ -857,7 +869,7 @@ async function runDetection(){
   dnsLeak=await detectDNSLeak();
   if(dnsLeak.ok){
     if(dnsLeak.answers.length>0){
-      document.getElementById('dnsInfo').innerHTML='DoH解析结果: <span class="text-safe">'+dnsLeak.answers.join(', ')+'</span><br><span class="text-dim">'+dnsLeak.provider+' 可访问。</span>';
+      document.getElementById('dnsInfo').innerHTML='DoH解析结果: <span class="text-safe">'+dnsLeak.answers.map(escapeHtml).join(', ')+'</span><br><span class="text-dim">'+escapeHtml(dnsLeak.provider)+' 可访问。</span>';
       setBadge('badgeDNS','safe','DoH正常');
       document.getElementById('cardDNS').classList.add('safe');
     }else{
@@ -866,7 +878,7 @@ async function runDetection(){
       document.getElementById('cardDNS').classList.add('warning');
     }
   }else{
-    document.getElementById('dnsInfo').innerHTML='<span class="text-warning">DoH检测失败: '+dnsLeak.error+'</span>';
+    document.getElementById('dnsInfo').innerHTML='<span class="text-warning">DoH检测失败: '+escapeHtml(dnsLeak.error)+'</span>';
     setBadge('badgeDNS','warning','错误');
     document.getElementById('cardDNS').classList.add('warning');
     issues.push('DNS over HTTPS 检测失败。');
@@ -886,17 +898,17 @@ async function runDetection(){
       const exposed=ipArr.filter(ip=>ip!==proxyIP);
       if(exposed.length>0){
         // WebRTC exposed IPs - show as info, not danger
-        document.getElementById('webrtcInfo').innerHTML='检测到IP: <span class="text-warning">'+ipArr.join(', ')+'</span><br><span class="text-dim">WebRTC可获取网络接口IP，但通常仅限于P2P应用场景（如视频通话），大部分网站不会利用此信息。</span>';
+        document.getElementById('webrtcInfo').innerHTML='检测到IP: <span class="text-warning">'+ipArr.map(escapeHtml).join(', ')+'</span><br><span class="text-dim">WebRTC可获取网络接口IP，但通常仅限于P2P应用场景（如视频通话），大部分网站不会利用此信息。</span>';
         setBadge('badgeWebRTC','warning','提示');
         document.getElementById('cardWebRTC').classList.add('warning');
       }else{
-        document.getElementById('webrtcInfo').innerHTML='IP与代理匹配: <span class="text-safe">'+ipArr.join(', ')+'</span>';
+        document.getElementById('webrtcInfo').innerHTML='IP与代理匹配: <span class="text-safe">'+ipArr.map(escapeHtml).join(', ')+'</span>';
         setBadge('badgeWebRTC','safe','匹配');
         document.getElementById('cardWebRTC').classList.add('safe');
       }
     }
   }catch(e){
-    document.getElementById('webrtcInfo').innerHTML='<span class="text-warning">WebRTC不可用: '+e.message+'</span>';
+    document.getElementById('webrtcInfo').innerHTML='<span class="text-warning">WebRTC不可用: '+escapeHtml(e.message)+'</span>';
     setBadge('badgeWebRTC','warning','不可用');
     document.getElementById('cardWebRTC').classList.add('warning');
   }
@@ -917,11 +929,11 @@ async function runDetection(){
         ['查询IP',geo.query||proxyIP]
       ];
       geoEl.innerHTML=rows.map(([k,v])=>
-        '<div class="geo-row"><span class="geo-label">'+k+'</span><span class="geo-value">'+v+'</span></div>'
+        '<div class="geo-row"><span class="geo-label">'+escapeHtml(k)+'</span><span class="geo-value">'+escapeHtml(v)+'</span></div>'
       ).join('');
       setTimeout(revealGeoRows,100);
     }catch(e){
-      document.getElementById('geoDetails').innerHTML='<div class="geo-row reveal"><span class="geo-label">错误</span><span class="geo-value text-danger">'+e.message+'</span></div>';
+      document.getElementById('geoDetails').innerHTML='<div class="geo-row reveal"><span class="geo-label">错误</span><span class="geo-value text-danger">'+escapeHtml(e.message)+'</span></div>';
     }
   }
 
@@ -948,7 +960,7 @@ async function runDetection(){
   }else if(proxyIP){
     advice.className='advice safe';
     advice.innerHTML='<div class="advice-title text-safe">[+] 全部正常</div>'+
-      '&gt; 出口IP: '+proxyIP+'<br>'+
+      '&gt; 出口IP: '+escapeHtml(proxyIP)+'<br>'+
       '&gt; 未检测到IP、DNS泄漏。<br><br>'+
       '<span class="text-dim">你的连接看起来是安全的。</span>';
   }

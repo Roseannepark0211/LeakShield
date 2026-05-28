@@ -3,8 +3,9 @@
 import json
 import logging
 import os
+import socket
 import threading
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
@@ -37,10 +38,21 @@ class APIHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass  # Suppress default logging
 
+    _ALLOWED_ORIGINS = None  # Set by start_api_server
+
+    def _is_allowed_origin(self):
+        origin = self.headers.get('Origin', '')
+        if not origin:
+            return True  # Same-origin or non-browser client
+        allowed = self._ALLOWED_ORIGINS or set()
+        return origin in allowed
+
     def _set_json_headers(self, status=200):
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
-        self.send_header('Access-Control-Allow-Origin', '*')
+        if self._is_allowed_origin():
+            origin = self.headers.get('Origin', '')
+            self.send_header('Access-Control-Allow-Origin', origin or '*')
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
         self.end_headers()
@@ -51,9 +63,17 @@ class APIHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def _read_body(self):
-        length = int(self.headers.get('Content-Length', 0))
+        try:
+            length = int(self.headers.get('Content-Length', 0))
+        except (ValueError, TypeError):
+            return {'_error': 'Invalid Content-Length'}
+        if length < 0 or length > 1_048_576:  # 1MB cap
+            return {'_error': 'Content-Length out of range'}
         if length > 0:
-            return json.loads(self.rfile.read(length))
+            try:
+                return json.loads(self.rfile.read(length))
+            except (json.JSONDecodeError, ValueError):
+                return {'_error': 'Invalid JSON'}
         return {}
 
     def _send_json(self, data, status=200):
@@ -177,6 +197,9 @@ class APIHandler(BaseHTTPRequestHandler):
 
     def _handle_kill_switch(self):
         body = self._read_body()
+        if '_error' in body:
+            self._send_json({'error': body['_error']}, 400)
+            return
         action = body.get('action')
 
         # Check admin privileges for firewall operations
@@ -205,6 +228,9 @@ class APIHandler(BaseHTTPRequestHandler):
 
     def _handle_proxy_chain(self):
         body = self._read_body()
+        if '_error' in body:
+            self._send_json({'error': body['_error']}, 400)
+            return
         action = body.get('action')
 
         if action == 'enable':
@@ -227,6 +253,9 @@ class APIHandler(BaseHTTPRequestHandler):
 
     def _handle_whitelist(self):
         body = self._read_body()
+        if '_error' in body:
+            self._send_json({'error': body['_error']}, 400)
+            return
         action = body.get('action')
         ip = body.get('ip')
 
@@ -244,13 +273,10 @@ class APIHandler(BaseHTTPRequestHandler):
 
 def get_local_ip():
     """Get the local IP address for LAN access."""
-    import socket
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(('8.8.8.8', 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(('8.8.8.8', 80))
+            return s.getsockname()[0]
     except Exception:
         return '127.0.0.1'
 
@@ -259,11 +285,17 @@ def start_api_server(port=18088, lan_access=True):
     """Start the API server in a background thread."""
     init_modules()
     host = '0.0.0.0' if lan_access else '127.0.0.1'
-    server = HTTPServer((host, port), APIHandler)
+    server = ThreadingHTTPServer((host, port), APIHandler)
+
+    # Set allowed CORS origins
+    local_ip = get_local_ip()
+    allowed = {f'http://127.0.0.1:{port}', f'http://localhost:{port}'}
+    if lan_access:
+        allowed.add(f'http://{local_ip}:{port}')
+    APIHandler._ALLOWED_ORIGINS = allowed
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
 
-    local_ip = get_local_ip()
     logger.info(f"API server started on http://127.0.0.1:{port}")
     if lan_access:
         logger.info(f"LAN access: http://{local_ip}:{port}")
@@ -274,8 +306,14 @@ def start_api_server(port=18088, lan_access=True):
 if __name__ == '__main__':
     init_modules()
     port = 18088
-    server = HTTPServer(('0.0.0.0', port), APIHandler)
+    server = ThreadingHTTPServer(('0.0.0.0', port), APIHandler)
     local_ip = get_local_ip()
+
+    APIHandler._ALLOWED_ORIGINS = {
+        f'http://127.0.0.1:{port}',
+        f'http://localhost:{port}',
+        f'http://{local_ip}:{port}',
+    }
 
     print("=" * 50)
     print("LeakShield API Server")

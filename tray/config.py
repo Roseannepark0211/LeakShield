@@ -1,6 +1,7 @@
 import copy
 import json
 import os
+import sys
 from pathlib import Path
 
 DEFAULT_CONFIG = {
@@ -28,10 +29,15 @@ DEFAULT_CONFIG = {
 
     # 日志
     "log_dir": "logs",
-    "log_file": "ip_cover.log",
+    "log_file": "leakshield.log",
 }
 
-CONFIG_PATH = Path(__file__).parent.parent / "config.json"
+# In PyInstaller frozen mode, __file__ points to temp _MEIPASS dir.
+# Use executable directory for config persistence.
+if getattr(sys, 'frozen', False):
+    CONFIG_PATH = Path(sys.executable).parent / "config.json"
+else:
+    CONFIG_PATH = Path(__file__).parent.parent / "config.json"
 
 
 def load_config() -> dict:

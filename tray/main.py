@@ -32,7 +32,7 @@ def create_icon_image(color: str) -> Image.Image:
     return img
 
 
-class IPCoverApp:
+class LeakShieldApp:
     def __init__(self):
         self.config = load_config()
         self.logger = setup_logger(self.config)
@@ -228,7 +228,7 @@ class IPCoverApp:
 
 
 def main():
-    app = IPCoverApp()
+    app = LeakShieldApp()
     app.run()
 
 

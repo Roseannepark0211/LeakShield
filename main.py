@@ -5,7 +5,7 @@ import sys
 import threading
 import time
 import webbrowser
-from http.server import HTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 # Add current directory to path for imports
@@ -22,11 +22,9 @@ sys.path.insert(0, str(base_dir))
 def get_local_ip():
     """Get the local IP address for LAN access."""
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(('8.8.8.8', 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(('8.8.8.8', 80))
+            return s.getsockname()[0]
     except Exception:
         return '127.0.0.1'
 
@@ -60,7 +58,13 @@ def main():
     port = 18088
     print(f"[*] 启动API服务器 (端口 {port})...")
     try:
-        server = HTTPServer(('0.0.0.0', port), APIHandler)
+        server = ThreadingHTTPServer(('0.0.0.0', port), APIHandler)
+        local_ip = get_local_ip()
+        APIHandler._ALLOWED_ORIGINS = {
+            f'http://127.0.0.1:{port}',
+            f'http://localhost:{port}',
+            f'http://{local_ip}:{port}',
+        }
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         print("[+] API服务器已启动")

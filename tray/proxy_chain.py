@@ -15,12 +15,13 @@ class ProxyChainServer:
         self.config = config
         self.local_port = config.get("chain_local_port", 18080)
         self.upstream_host = config.get("proxy_host", "127.0.0.1")
-        self.upstream_port = config.get("proxy_port", 7890)
+        self.upstream_port = config.get("proxy_port", 7897)
         self.second_hop = config.get("chain_upstream_proxy")  # optional
         self._server: Optional[asyncio.AbstractServer] = None
         self._running = False
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._thread: Optional[threading.Thread] = None
+        self._lock = threading.Lock()
 
     @property
     def is_running(self) -> bool:
@@ -32,17 +33,22 @@ class ProxyChainServer:
 
     def start(self) -> None:
         """Start the proxy chain server in a dedicated thread."""
-        if self._running:
-            logger.warning("Proxy chain server already running")
-            return
+        with self._lock:
+            if self._running:
+                logger.warning("Proxy chain server already running")
+                return
 
-        def _run_loop():
-            self._loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(self._loop)
-            self._loop.run_until_complete(self._start_server())
+            def _run_loop():
+                self._loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(self._loop)
+                try:
+                    self._loop.run_until_complete(self._start_server())
+                finally:
+                    self._loop.close()
+                    self._loop = None
 
-        self._thread = threading.Thread(target=_run_loop, daemon=True)
-        self._thread.start()
+            self._thread = threading.Thread(target=_run_loop, daemon=True)
+            self._thread.start()
 
     async def _start_server(self) -> None:
         """Start the async server."""
@@ -61,27 +67,30 @@ class ProxyChainServer:
 
     def stop(self) -> None:
         """Stop the proxy chain server."""
-        if not self._running or not self._loop:
-            logger.warning("Proxy chain server not running")
-            return
+        with self._lock:
+            if not self._running or not self._loop:
+                logger.warning("Proxy chain server not running")
+                return
 
-        async def _stop():
-            if self._server:
-                self._server.close()
-                await self._server.wait_closed()
-            self._running = False
-            self._server = None
+            async def _stop():
+                if self._server:
+                    self._server.close()
+                    await self._server.wait_closed()
+                self._running = False
+                self._server = None
 
-        # Schedule stop in the server's event loop
-        future = asyncio.run_coroutine_threadsafe(_stop(), self._loop)
-        try:
-            future.result(timeout=5)
-            logger.info("Proxy chain stopped")
-        except Exception as e:
-            logger.error(f"Failed to stop proxy chain: {e}")
-        finally:
-            self._loop = None
-            self._thread = None
+            # Schedule stop in the server's event loop
+            try:
+                future = asyncio.run_coroutine_threadsafe(_stop(), self._loop)
+                future.result(timeout=5)
+                logger.info("Proxy chain stopped")
+            except Exception as e:
+                logger.error(f"Failed to stop proxy chain: {e}")
+                self._running = False
+            finally:
+                # Stop the loop so the thread's run_until_complete returns
+                if self._loop and self._loop.is_running():
+                    self._loop.call_soon_threadsafe(self._loop.stop)
 
     async def _handle_client(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter,

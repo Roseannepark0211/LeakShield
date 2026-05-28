@@ -11,11 +11,9 @@ from pathlib import Path
 def get_local_ip():
     """Get the local IP address for LAN access."""
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(('8.8.8.8', 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(('8.8.8.8', 80))
+            return s.getsockname()[0]
     except Exception:
         return '127.0.0.1'
 
@@ -45,9 +43,11 @@ def main():
             print("[+] API服务器已启动")
         else:
             print("[-] API服务器启动失败")
+            api_process.terminate()
             return
     except Exception:
         print("[-] API服务器连接失败，请检查端口18088是否被占用")
+        api_process.terminate()
         return
 
     # Get access URLs

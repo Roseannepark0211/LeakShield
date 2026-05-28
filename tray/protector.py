@@ -6,6 +6,7 @@ from typing import Optional
 
 from tray.detector import IPDetector, LeakStatus
 from tray import firewall
+from tray.config import save_config
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +87,7 @@ class Protector:
         if ip not in wl:
             wl.append(ip)
             self.config["ip_whitelist"] = wl
+            save_config(self.config)
             logger.info(f"Added {ip} to whitelist")
 
     def remove_from_whitelist(self, ip: str) -> None:
@@ -94,6 +96,7 @@ class Protector:
         if ip in wl:
             wl.remove(ip)
             self.config["ip_whitelist"] = wl
+            save_config(self.config)
             logger.info(f"Removed {ip} from whitelist")
 
     def get_whitelist(self) -> list[str]:

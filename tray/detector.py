@@ -206,20 +206,28 @@ class IPDetector:
         if len(parts) != 4:
             return False
         first = int(parts[0])
-        second = int(parts[1])
 
-        china_ranges = [
-            (1, 0, 127, 255),
-            (101, 0, 101, 255),
-            (112, 0, 127, 255),
-            (183, 0, 183, 255),
-            (202, 0, 202, 255),
-            (210, 0, 210, 255),
-            (211, 0, 211, 255),
-            (220, 0, 223, 255),
-            (114, 0, 114, 255),
-        ]
-        for (start_first, _, end_first, _) in china_ranges:
-            if start_first <= first <= end_first:
-                return True
-        return False
+        # Major China IP allocations (first-octet ranges)
+        domestic_first_octets = {
+            1,          # 1.0.0.0/8 (partial, but commonly Chinese ISP)
+            14,         # 14.0.0.0/8 (partial, China Telecom)
+            27,         # 27.0.0.0/8 (partial)
+            36,         # 36.0.0.0/8 (China Unicom/Telecom)
+            39,         # 39.0.0.0/8 (partial)
+            42,         # 42.0.0.0/8 (China Telecom)
+            49,         # 49.0.0.0/8 (partial)
+            58, 59, 60, 61,  # China Telecom/Unicom
+            100, 101,   # China Telecom
+            106,        # China Telecom
+            110, 111,   # China Telecom/Unicom
+            112, 113,   # China Telecom/Unicom
+            114, 115,   # China Telecom/Unicom
+            116, 117, 118, 119,  # China Telecom/Unicom/Mobile
+            120, 121, 122, 123, 124, 125,  # China Unicom/Mobile
+            127,        # 127.0.0.0/8 (partial, domestic)
+            183,        # China Telecom
+            202,        # China
+            210, 211,   # China
+            220, 221, 222, 223,  # China Telecom/Mobile
+        }
+        return first in domestic_first_octets
