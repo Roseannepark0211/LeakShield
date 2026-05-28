@@ -856,7 +856,7 @@ async function runDetection(){
   dnsLeak=await detectDNSLeak();
   if(dnsLeak.ok){
     if(dnsLeak.answers.length>0){
-      document.getElementById('dnsInfo').innerHTML='DoH解析结果: <span class="text-safe">'+dnsLeak.answers.join(', ')+'</span><br><span class="text-dim">'+dnsLeak.provider+' 可访问。完整DNS泄漏检测请使用托盘程序。</span>';
+      document.getElementById('dnsInfo').innerHTML='DoH解析结果: <span class="text-safe">'+dnsLeak.answers.join(', ')+'</span><br><span class="text-dim">'+dnsLeak.provider+' 可访问。</span>';
       setBadge('badgeDNS','safe','DoH正常');
       document.getElementById('cardDNS').classList.add('safe');
     }else{
