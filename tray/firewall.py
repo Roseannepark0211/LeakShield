@@ -2,7 +2,6 @@
 
 import logging
 import subprocess
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -29,12 +28,18 @@ def _run_netsh(args: list[str]) -> tuple[bool, str]:
 def _rule_exists(name: str) -> bool:
     """Check if a firewall rule exists."""
     success, output = _run_netsh(["show", "rule", f"name={name}"])
-    return success and "No rules match" not in output
+    # Use return code + output length instead of locale-dependent string matching
+    return success and len(output) > 50
 
 
 def enable_kill_switch(proxy_process: str = "SakuraCat.exe") -> bool:
     """Enable kill switch: block all outbound except proxy process and loopback."""
     logger.info("Enabling Kill Switch...")
+
+    # Clean up any existing rules first (idempotent)
+    if is_kill_switch_active():
+        logger.info("Existing Kill Switch rules found, cleaning up first")
+        disable_kill_switch()
 
     # Rule 1: Allow proxy process outbound
     ok1, _ = _run_netsh([
