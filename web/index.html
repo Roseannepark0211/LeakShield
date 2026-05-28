@@ -883,10 +883,10 @@ async function runDetection(){
       const ipArr=[...webrtcIPs];
       const exposed=ipArr.filter(ip=>ip!==proxyIP);
       if(exposed.length>0){
-        document.getElementById('webrtcInfo').innerHTML='暴露IP: <span class="text-danger">'+ipArr.join(', ')+'</span>';
-        setBadge('badgeWebRTC','danger','泄漏');
-        document.getElementById('cardWebRTC').classList.add('danger');
-        issues.push('WebRTC暴露了本地/公网IP: '+exposed.join(', '));
+        // WebRTC exposed IPs - show as info, not danger
+        document.getElementById('webrtcInfo').innerHTML='检测到IP: <span class="text-warning">'+ipArr.join(', ')+'</span><br><span class="text-dim">WebRTC可获取网络接口IP，但通常仅限于P2P应用场景（如视频通话），大部分网站不会利用此信息。</span>';
+        setBadge('badgeWebRTC','warning','提示');
+        document.getElementById('cardWebRTC').classList.add('warning');
       }else{
         document.getElementById('webrtcInfo').innerHTML='IP与代理匹配: <span class="text-safe">'+ipArr.join(', ')+'</span>';
         setBadge('badgeWebRTC','safe','匹配');
@@ -926,16 +926,19 @@ async function runDetection(){
   // 7. Advice
   advice.classList.remove('hidden');
   if(issues.length>0){
-    advice.className='advice danger';
-    let adviceHTML='<div class="advice-title text-danger">[!] 发现问题</div>';
+    advice.className='advice warning';
+    let adviceHTML='<div class="advice-title text-warning">[i] 检测提示</div>';
     issues.forEach(i=>{adviceHTML+='&gt; '+i+'<br>'});
     adviceHTML+='<br>';
     // 根据具体问题给出建议
     if(issues.some(i=>i.includes('WebRTC'))){
-      adviceHTML+='<span class="text-dim"><b>WebRTC泄漏修复方法：</b><br>';
-      adviceHTML+='• Chrome: 地址栏输入 chrome://flags/#disable-webrtc ，设为Enabled<br>';
-      adviceHTML+='• Firefox: 地址栏输入 about:config ，搜索 media.peerconnection.enabled ，设为false<br>';
-      adviceHTML+='• 或安装浏览器扩展 "WebRTC Leak Prevent"</span>';
+      adviceHTML+='<span class="text-dim"><b>关于 WebRTC：</b><br>';
+      adviceHTML+='WebRTC 是浏览器内置的实时通信技术，主要用于视频通话、屏幕共享等功能。<br>';
+      adviceHTML+='它可获取网络接口IP，但仅在P2P连接时使用，大部分网站不会主动利用此信息。<br><br>';
+      adviceHTML+='<b>如需进一步保护（非必须）：</b><br>';
+      adviceHTML+='• Android: 使用 Brave 浏览器（默认禁用WebRTC）<br>';
+      adviceHTML+='• Chrome: 地址栏输入 chrome://flags/#webrtc-ip-handling-policy ，选择"Disable non-proxied UDP"<br>';
+      adviceHTML+='• Firefox: about:config → media.peerconnection.enabled → false</span>';
     }else{
       adviceHTML+='<span class="text-dim">建议：检查VPN/代理是否正常运行并在正确配置中。</span>';
     }
@@ -944,7 +947,7 @@ async function runDetection(){
     advice.className='advice safe';
     advice.innerHTML='<div class="advice-title text-safe">[+] 全部正常</div>'+
       '&gt; 出口IP: '+proxyIP+'<br>'+
-      '&gt; 未检测到IP、DNS或WebRTC泄漏。<br><br>'+
+      '&gt; 未检测到IP、DNS泄漏。<br><br>'+
       '<span class="text-dim">你的连接看起来是安全的。</span>';
   }
 
