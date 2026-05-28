@@ -80,6 +80,13 @@ class APIHandler(BaseHTTPRequestHandler):
         else:
             self._send_json({'error': 'Not found'}, 404)
 
+    def _is_admin(self):
+        try:
+            import ctypes
+            return ctypes.windll.shell32.IsUserAnAdmin() != 0
+        except Exception:
+            return False
+
     def _handle_status(self):
         self._send_json({
             'monitoring': True,
@@ -89,6 +96,7 @@ class APIHandler(BaseHTTPRequestHandler):
             'proxy_host': _config.get('proxy_host'),
             'proxy_port': _config.get('proxy_port'),
             'last_result': _last_result,
+            'is_admin': self._is_admin(),
         })
 
     def _handle_detect(self):
@@ -150,6 +158,15 @@ class APIHandler(BaseHTTPRequestHandler):
     def _handle_kill_switch(self):
         body = self._read_body()
         action = body.get('action')
+
+        # Check admin privileges for firewall operations
+        if not self._is_admin():
+            self._send_json({
+                'success': False,
+                'message': '需要管理员权限！请以管理员身份运行 start.py',
+                'need_admin': True,
+            })
+            return
 
         if action == 'enable':
             ok = _protector.manual_kill_switch_on()

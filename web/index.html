@@ -534,14 +534,16 @@ function updateControlStatus(status){
   const chainStatus=document.getElementById('chainStatus');
   const proxyInfo=document.getElementById('proxyInfo');
 
+  // Update Kill Switch
   if(status.kill_switch_active){
     ksBtn.classList.add('active');
     ksStatus.textContent='已启用';
   }else{
     ksBtn.classList.remove('active');
-    ksStatus.textContent='关闭';
+    ksStatus.textContent=status.is_admin?'关闭':'需要管理员';
   }
 
+  // Update Proxy Chain
   if(status.proxy_chain_running){
     chainBtn.classList.add('active');
     chainStatus.textContent='运行中';
@@ -550,8 +552,18 @@ function updateControlStatus(status){
     chainStatus.textContent='关闭';
   }
 
+  // Update proxy info
   if(status.proxy_host&&status.proxy_port){
     proxyInfo.textContent=`代理: ${status.proxy_host}:${status.proxy_port}`;
+  }
+
+  // Show admin warning
+  if(!status.is_admin){
+    ksBtn.style.opacity='0.5';
+    ksBtn.title='需要管理员权限 - 请以管理员身份运行 start.py';
+  }else{
+    ksBtn.style.opacity='1';
+    ksBtn.title='';
   }
 }
 
@@ -559,6 +571,11 @@ async function toggleKillSwitch(){
   if(!apiConnected){alert('请先启动API服务器');return}
   const status=await apiGet('/api/status');
   if(!status)return;
+
+  if(!status.is_admin){
+    alert('Kill Switch 需要管理员权限！\n\n请以管理员身份运行 start.py：\n1. 右键点击 start.py\n2. 选择"以管理员身份运行"');
+    return;
+  }
 
   if(status.kill_switch_active){
     const res=await apiPost('/api/kill-switch',{action:'disable'});
