@@ -59,31 +59,52 @@ class IPCoverApp:
             menu=self._build_menu(),
         )
 
+    def _show_message(self, title: str, message: str):
+        """Show a message box (more reliable than toast on Windows 11)."""
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(0, message, title, 0x40)  # MB_ICONINFORMATION
+
     def _build_menu(self) -> pystray.Menu:
         """Build the tray context menu."""
-        monitor_text = "✓ 持续监控" if self._monitoring else "  持续监控"
-        chain_text = "✓ 代理链" if self.proxy_chain.is_running else "  代理链"
-        ks_text = "✓ Kill Switch" if self.protector.is_kill_switch_active else "  Kill Switch"
-
         return pystray.Menu(
             pystray.MenuItem("立即检测", self._action_check_now),
-            pystray.MenuItem("查看详情", self._action_show_details, enabled=lambda _: self._last_result is not None),
+            pystray.MenuItem("查看详情", self._action_show_details),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem(monitor_text, self._action_toggle_monitoring),
+            pystray.MenuItem(
+                "持续监控" + (" [开]" if self._monitoring else " [关]"),
+                self._action_toggle_monitoring,
+            ),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem(ks_text, pystray.Menu(
-                pystray.MenuItem("启用", self._action_kill_switch_on),
-                pystray.MenuItem("解除", self._action_kill_switch_off),
+            pystray.MenuItem("Kill Switch", pystray.Menu(
+                pystray.MenuItem(
+                    "启用" + (" ✓" if self.protector.is_kill_switch_active else ""),
+                    self._action_kill_switch_on,
+                ),
+                pystray.MenuItem(
+                    "解除" + (" ✓" if not self.protector.is_kill_switch_active else ""),
+                    self._action_kill_switch_off,
+                ),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem("紧急断网", self._action_emergency_disconnect),
                 pystray.MenuItem("恢复网络", self._action_emergency_reconnect),
             )),
-            pystray.MenuItem(chain_text, self._action_chain_toggle),
+            pystray.MenuItem(
+                "代理链" + (" [开]" if self.proxy_chain.is_running else " [关]"),
+                self._action_chain_toggle,
+            ),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("打开检测页面", self._action_open_web),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("退出", self._action_quit),
         )
+
+    def _refresh_menu(self):
+        """Force refresh the tray menu."""
+        try:
+            self._icon.menu = self._build_menu()
+            self._icon.update_menu()
+        except Exception:
+            pass
 
     def run(self):
         """Start the application."""
@@ -140,6 +161,7 @@ class IPCoverApp:
 
     def _action_show_details(self, icon, item):
         if not self._last_result:
+            self._show_message("查看详情", "暂无检测数据，请先运行检测")
             return
         r = self._last_result
         details = (
@@ -149,40 +171,45 @@ class IPCoverApp:
             f"原因: {r['reason']}"
         )
         self.logger.info(f"Details: {details}")
-        notify_warning(details)
+        self._show_message("检测详情", details)
 
     def _action_toggle_monitoring(self, icon, item):
         self._monitoring = not self._monitoring
         self.logger.info(f"Monitoring: {'ON' if self._monitoring else 'OFF'}")
-        self._icon.menu = self._build_menu()
+        self._refresh_menu()
 
     def _action_kill_switch_on(self, icon, item):
         ok = self.protector.manual_kill_switch_on()
         self.logger.info(f"Kill Switch manual ON: {'OK' if ok else 'FAILED'}")
-        self._icon.menu = self._build_menu()
+        self._show_message("Kill Switch", "已启用" if ok else "启用失败")
+        self._refresh_menu()
 
     def _action_kill_switch_off(self, icon, item):
         ok = self.protector.manual_kill_switch_off()
         self.logger.info(f"Kill Switch manual OFF: {'OK' if ok else 'FAILED'}")
-        self._icon.menu = self._build_menu()
+        self._show_message("Kill Switch", "已解除" if ok else "解除失败")
+        self._refresh_menu()
 
     def _action_emergency_disconnect(self, icon, item):
         ok = self.protector.emergency_disconnect()
         self.logger.warning(f"Emergency disconnect: {'OK' if ok else 'FAILED'}")
+        self._show_message("紧急断网", "网络已断开" if ok else "操作失败")
 
     def _action_emergency_reconnect(self, icon, item):
         ok = self.protector.emergency_reconnect()
         self.logger.info(f"Emergency reconnect: {'OK' if ok else 'FAILED'}")
+        self._show_message("恢复网络", "网络已恢复" if ok else "操作失败")
 
     def _action_chain_toggle(self, icon, item):
         if self.proxy_chain.is_running:
             self.proxy_chain.stop()
             self.logger.info("Proxy chain stopped")
+            self._show_message("代理链", "已关闭")
         else:
             self.proxy_chain.start()
             self.logger.info("Proxy chain started")
-        # Rebuild menu to update status
-        self._icon.menu = self._build_menu()
+            self._show_message("代理链", "已开启，监听 127.0.0.1:18080")
+        self._refresh_menu()
 
     def _action_open_web(self, icon, item):
         web_path = Path(__file__).parent.parent / "web" / "index.html"
