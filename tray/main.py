@@ -1,6 +1,5 @@
 """Main system tray application for IP_cover."""
 
-import asyncio
 import logging
 import threading
 import time
@@ -176,16 +175,14 @@ class IPCoverApp:
         self.logger.info(f"Emergency reconnect: {'OK' if ok else 'FAILED'}")
 
     def _action_chain_toggle(self, icon, item):
-        def _do_toggle():
-            if self.proxy_chain.is_running:
-                asyncio.run(self.proxy_chain.stop())
-                self.logger.info("Proxy chain stopped")
-            else:
-                asyncio.run(self.proxy_chain.start())
-                self.logger.info("Proxy chain started")
-            # Rebuild menu after operation completes
-            self._icon.menu = self._build_menu()
-        threading.Thread(target=_do_toggle, daemon=True).start()
+        if self.proxy_chain.is_running:
+            self.proxy_chain.stop()
+            self.logger.info("Proxy chain stopped")
+        else:
+            self.proxy_chain.start()
+            self.logger.info("Proxy chain started")
+        # Rebuild menu to update status
+        self._icon.menu = self._build_menu()
 
     def _action_open_web(self, icon, item):
         web_path = Path(__file__).parent.parent / "web" / "index.html"
