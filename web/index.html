@@ -253,6 +253,17 @@ header{text-align:center;margin-bottom:40px}
   .ip-display{font-size:1.1rem}
   .card{padding:16px}
 }
+@media(max-width:360px){
+  .container{padding:16px 10px 32px}
+  h1{font-size:1.6rem}
+  .subtitle{font-size:0.7rem}
+  .scan-btn{padding:12px 24px;font-size:0.85rem;letter-spacing:2px}
+  .ip-display{font-size:0.95rem}
+  .card{padding:12px}
+  .card-title{font-size:0.8rem}
+  .badge{font-size:0.6rem;padding:2px 6px}
+  .geo-row{font-size:0.75rem}
+}
 </style>
 </head>
 <body>
@@ -268,7 +279,7 @@ header{text-align:center;margin-bottom:40px}
     <p class="subtitle">NETWORK SECURITY SCANNER</p>
   </header>
 
-  <button id="btnScan" class="scan-btn" onclick="runDetection()">
+  <button id="btnScan" class="scan-btn">
     <span class="scan-btn-text">INITIATE SCAN</span>
     <span class="scan-btn-sweep"></span>
   </button>
@@ -391,13 +402,6 @@ function setBadge(id,cls,text){
   b.textContent=text;
 }
 
-function revealCard(id){
-  const card=document.getElementById(id);
-  card.style.animation='none';
-  card.offsetHeight; // reflow
-  card.style.animation='';
-}
-
 function revealGeoRows(){
   const rows=document.querySelectorAll('#geoDetails .geo-row');
   rows.forEach((r,i)=>{
@@ -420,7 +424,7 @@ async function fetchGeo(ip){
   return await res.json();
 }
 
-function detectWebRTC(proxyIP){
+function detectWebRTC(){
   return new Promise((resolve)=>{
     const ips=new Set();
     let done=false;
@@ -514,17 +518,17 @@ async function runDetection(){
   }
   await sleep(300);
 
-  // 2. Fetch direct IP
+  // 2. Fetch direct IP (NOTE: browser cannot bypass system proxy - this uses the same connection)
   setBadge('badgeDirect','scanning','SCANNING');
   try{
     directIP=await fetchIP();
-    typewriter(document.getElementById('directInfo'),directIP,30);
-    setBadge('badgeDirect','safe','RETRIEVED');
-    document.getElementById('cardDirect').classList.add('safe');
+    typewriter(document.getElementById('directInfo'),directIP+' (via browser connection)',30);
+    setBadge('badgeDirect','warning','LIMITED');
+    document.getElementById('cardDirect').classList.add('warning');
   }catch(e){
-    document.getElementById('directInfo').textContent='BLOCKED (proxy active)';
-    setBadge('badgeDirect','safe','BLOCKED');
-    document.getElementById('cardDirect').classList.add('safe');
+    document.getElementById('directInfo').textContent='UNAVAILABLE (use tray app for direct IP check)';
+    setBadge('badgeDirect','warning','N/A');
+    document.getElementById('cardDirect').classList.add('warning');
     directIP=null;
   }
   await sleep(300);
@@ -554,13 +558,13 @@ async function runDetection(){
   }
   await sleep(300);
 
-  // 4. DNS leak check
+  // 4. DNS leak check (tests DoH connectivity; full DNS leak detection requires tray app)
   setBadge('badgeDNS','scanning','SCANNING');
   dnsLeak=await detectDNSLeak();
   if(dnsLeak.ok){
     if(dnsLeak.answers.length>0){
-      document.getElementById('dnsInfo').innerHTML='Resolved: <span class="text-safe">'+dnsLeak.answers.join(', ')+'</span>';
-      setBadge('badgeDNS','safe','OK');
+      document.getElementById('dnsInfo').innerHTML='DoH resolved: <span class="text-safe">'+dnsLeak.answers.join(', ')+'</span><br><span class="text-dim">Cloudflare DoH is accessible. For full DNS leak detection, use the tray app.</span>';
+      setBadge('badgeDNS','safe','DOH OK');
       document.getElementById('cardDNS').classList.add('safe');
     }else{
       document.getElementById('dnsInfo').innerHTML='<span class="text-warning">No A records returned</span>';
@@ -568,17 +572,17 @@ async function runDetection(){
       document.getElementById('cardDNS').classList.add('warning');
     }
   }else{
-    document.getElementById('dnsInfo').innerHTML='<span class="text-warning">Check failed: '+dnsLeak.error+'</span>';
+    document.getElementById('dnsInfo').innerHTML='<span class="text-warning">DoH check failed: '+dnsLeak.error+'</span>';
     setBadge('badgeDNS','warning','ERROR');
     document.getElementById('cardDNS').classList.add('warning');
-    issues.push('DNS leak check could not complete.');
+    issues.push('DNS over HTTPS check failed.');
   }
   await sleep(300);
 
   // 5. WebRTC leak check
   setBadge('badgeWebRTC','scanning','SCANNING');
   try{
-    webrtcIPs=await detectWebRTC(proxyIP);
+    webrtcIPs=await detectWebRTC();
     if(webrtcIPs.size===0){
       document.getElementById('webrtcInfo').innerHTML='<span class="text-safe">No IPs exposed via WebRTC</span>';
       setBadge('badgeWebRTC','safe','SECURE');
@@ -646,6 +650,9 @@ async function runDetection(){
   btn.classList.remove('scanning');
   btn.querySelector('.scan-btn-text').textContent='INITIATE SCAN';
 }
+
+// Init
+document.getElementById('btnScan').addEventListener('click', runDetection);
 </script>
 </body>
 </html>
