@@ -18,6 +18,10 @@ class Protector:
         self._known_proxy_ips: set[str] = set()
         self._dns_enforced = False
 
+    @property
+    def is_kill_switch_active(self) -> bool:
+        return self._kill_switch_active
+
     # --- Kill Switch ---
 
     def check_and_protect(self, detection_result: dict) -> dict:

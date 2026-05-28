@@ -187,7 +187,7 @@ class IPCoverApp:
 
     def _action_quit(self, icon, item):
         self.logger.info("IP_cover shutting down")
-        if self.protector._kill_switch_active:
+        if self.protector.is_kill_switch_active:
             self.logger.warning("Kill Switch still active on exit!")
         icon.stop()
 
