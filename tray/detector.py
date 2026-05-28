@@ -62,7 +62,23 @@ class IPDetector:
             return None
 
     def get_geo_info(self, ip: str) -> Optional[IPInfo]:
-        """Get geolocation info for an IP."""
+        """Get geolocation info for an IP. Tries multiple APIs."""
+        # Try ipapi.co first
+        try:
+            resp = requests.get(f"https://ipapi.co/{ip}/json/", timeout=10)
+            if resp.status_code == 200:
+                data = resp.json()
+                return IPInfo(
+                    ip=data.get("ip", ip),
+                    country=data.get("country_name", ""),
+                    country_code=data.get("country_code", ""),
+                    city=data.get("city", ""),
+                    isp=data.get("org", ""),
+                    org=data.get("org", ""),
+                )
+        except Exception:
+            pass
+        # Fallback to ip-api.com
         try:
             url = self.config["ip_geo_api_url"].format(ip=ip)
             resp = requests.get(url, timeout=10)
