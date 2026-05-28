@@ -1,3 +1,4 @@
+import copy
 import json
 import os
 from pathlib import Path
@@ -35,7 +36,7 @@ CONFIG_PATH = Path(__file__).parent.parent / "config.json"
 
 def load_config() -> dict:
     """Load config from file, merge with defaults."""
-    config = DEFAULT_CONFIG.copy()
+    config = copy.deepcopy(DEFAULT_CONFIG)
     if CONFIG_PATH.exists():
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
             user_config = json.load(f)
