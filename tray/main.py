@@ -67,7 +67,7 @@ class IPCoverApp:
             pystray.MenuItem("查看详情", self._action_show_details, enabled=lambda _: self._last_result is not None),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(
-                "持续监控: 开",
+                "持续监控",
                 self._action_toggle_monitoring,
                 checked=lambda _: self._monitoring,
             ),
@@ -79,9 +79,14 @@ class IPCoverApp:
                 pystray.MenuItem("恢复网络", self._action_emergency_reconnect),
             )),
             pystray.MenuItem("代理链", pystray.Menu(
-                pystray.MenuItem("开启", self._action_chain_start),
-                pystray.MenuItem("关闭", self._action_chain_stop),
+                pystray.MenuItem(
+                    "启用",
+                    self._action_chain_toggle,
+                    checked=lambda _: self.proxy_chain.is_running,
+                ),
             )),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem("打开检测页面", self._action_open_web),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("退出", self._action_quit),
         )
@@ -173,17 +178,25 @@ class IPCoverApp:
         ok = self.protector.emergency_reconnect()
         self.logger.info(f"Emergency reconnect: {'OK' if ok else 'FAILED'}")
 
-    def _action_chain_start(self, icon, item):
-        async def _start():
-            await self.proxy_chain.start()
-        threading.Thread(target=lambda: asyncio.run(_start()), daemon=True).start()
-        self.logger.info("Proxy chain starting...")
+    def _action_chain_toggle(self, icon, item):
+        if self.proxy_chain.is_running:
+            async def _stop():
+                await self.proxy_chain.stop()
+            threading.Thread(target=lambda: asyncio.run(_stop()), daemon=True).start()
+            self.logger.info("Proxy chain stopping...")
+        else:
+            async def _start():
+                await self.proxy_chain.start()
+            threading.Thread(target=lambda: asyncio.run(_start()), daemon=True).start()
+            self.logger.info("Proxy chain starting...")
+        # Rebuild menu to update checkmark
+        self._icon.menu = self._build_menu()
 
-    def _action_chain_stop(self, icon, item):
-        async def _stop():
-            await self.proxy_chain.stop()
-        threading.Thread(target=lambda: asyncio.run(_stop()), daemon=True).start()
-        self.logger.info("Proxy chain stopping...")
+    def _action_open_web(self, icon, item):
+        web_path = Path(__file__).parent.parent / "web" / "index.html"
+        import subprocess
+        subprocess.Popen(["cmd", "/c", "start", str(web_path)], shell=True)
+        self.logger.info("Opened web detection page")
 
     def _action_quit(self, icon, item):
         self.logger.info("IP_cover shutting down")

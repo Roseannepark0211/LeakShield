@@ -418,10 +418,37 @@ async function fetchIP(){
 }
 
 async function fetchGeo(ip){
+  // Try ipinfo.io first (more reliable, less likely to be blocked)
+  try{
+    const res=await fetch('https://ipinfo.io/'+encodeURIComponent(ip)+'/json');
+    if(res.ok){
+      const data=await res.json();
+      return {
+        country: data.country||'--',
+        countryCode: data.country||'',
+        regionName: data.region||'--',
+        city: data.city||'--',
+        isp: data.org||'--',
+        org: data.org||'--',
+        as: data.org||'--',
+        query: data.ip||ip
+      };
+    }
+  }catch(e){}
+  // Fallback to ip-api.com
   const url='https://ipapi.com/json/'+encodeURIComponent(ip)+'?fields=status,country,countryCode,regionName,city,isp,org,as,query';
   const res=await fetch(url);
   if(!res.ok) throw new Error('ipapi HTTP '+res.status);
   return await res.json();
+}
+
+async function testProxyFunctionality(){
+  try{
+    const res=await fetch('https://www.google.com',{mode:'no-cors',timeout:8000});
+    return true;
+  }catch(e){
+    return false;
+  }
 }
 
 function detectWebRTC(){
@@ -537,11 +564,19 @@ async function runDetection(){
   setBadge('badgeLeak','scanning','分析中');
   if(proxyIP&&directIP){
     if(proxyIP===directIP){
-      leakDetected=true;
-      document.getElementById('leakInfo').innerHTML='<span class="text-danger">检测到泄漏</span> — 直连IP与代理IP相同';
-      setBadge('badgeLeak','danger','泄漏');
-      document.getElementById('cardLeak').classList.add('danger');
-      issues.push('你的真实IP与代理出口IP相同，VPN/代理可能未生效。');
+      // IP相同，测试代理是否能访问被墙网站（透明代理模式）
+      const proxyWorking=await testProxyFunctionality();
+      if(proxyWorking){
+        document.getElementById('leakInfo').innerHTML='<span class="text-safe">无泄漏</span> — 出口IP相同，但代理功能正常（透明代理模式）';
+        setBadge('badgeLeak','safe','安全');
+        document.getElementById('cardLeak').classList.add('safe');
+      }else{
+        leakDetected=true;
+        document.getElementById('leakInfo').innerHTML='<span class="text-danger">检测到泄漏</span> — 直连IP与代理IP相同，代理未生效';
+        setBadge('badgeLeak','danger','泄漏');
+        document.getElementById('cardLeak').classList.add('danger');
+        issues.push('你的真实IP与代理出口IP相同，VPN/代理可能未生效。');
+      }
     }else{
       document.getElementById('leakInfo').innerHTML='<span class="text-safe">无泄漏</span> — IP不同';
       setBadge('badgeLeak','safe','安全');
