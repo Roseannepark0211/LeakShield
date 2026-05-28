@@ -62,32 +62,24 @@ class IPCoverApp:
 
     def _build_menu(self) -> pystray.Menu:
         """Build the tray context menu."""
-        chain_status = "开启" if self.proxy_chain.is_running else "关闭"
-        ks_status = "已启用" if self.protector.is_kill_switch_active else "未启用"
+        monitor_text = "✓ 持续监控" if self._monitoring else "  持续监控"
+        chain_text = "✓ 代理链" if self.proxy_chain.is_running else "  代理链"
+        ks_text = "✓ Kill Switch" if self.protector.is_kill_switch_active else "  Kill Switch"
 
         return pystray.Menu(
             pystray.MenuItem("立即检测", self._action_check_now),
             pystray.MenuItem("查看详情", self._action_show_details, enabled=lambda _: self._last_result is not None),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem(
-                "持续监控",
-                self._action_toggle_monitoring,
-                checked=lambda _: self._monitoring,
-            ),
+            pystray.MenuItem(monitor_text, self._action_toggle_monitoring),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem(f"Kill Switch ({ks_status})", pystray.Menu(
-                pystray.MenuItem("手动启用", self._action_kill_switch_on),
-                pystray.MenuItem("手动解除", self._action_kill_switch_off),
+            pystray.MenuItem(ks_text, pystray.Menu(
+                pystray.MenuItem("启用", self._action_kill_switch_on),
+                pystray.MenuItem("解除", self._action_kill_switch_off),
+                pystray.Menu.SEPARATOR,
                 pystray.MenuItem("紧急断网", self._action_emergency_disconnect),
                 pystray.MenuItem("恢复网络", self._action_emergency_reconnect),
             )),
-            pystray.MenuItem(f"代理链 ({chain_status})", pystray.Menu(
-                pystray.MenuItem(
-                    "启用/关闭",
-                    self._action_chain_toggle,
-                    checked=lambda _: self.proxy_chain.is_running,
-                ),
-            )),
+            pystray.MenuItem(chain_text, self._action_chain_toggle),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("打开检测页面", self._action_open_web),
             pystray.Menu.SEPARATOR,
@@ -184,18 +176,16 @@ class IPCoverApp:
         self.logger.info(f"Emergency reconnect: {'OK' if ok else 'FAILED'}")
 
     def _action_chain_toggle(self, icon, item):
-        if self.proxy_chain.is_running:
-            async def _stop():
-                await self.proxy_chain.stop()
-            threading.Thread(target=lambda: asyncio.run(_stop()), daemon=True).start()
-            self.logger.info("Proxy chain stopping...")
-        else:
-            async def _start():
-                await self.proxy_chain.start()
-            threading.Thread(target=lambda: asyncio.run(_start()), daemon=True).start()
-            self.logger.info("Proxy chain starting...")
-        # Rebuild menu to update checkmark
-        self._icon.menu = self._build_menu()
+        def _do_toggle():
+            if self.proxy_chain.is_running:
+                asyncio.run(self.proxy_chain.stop())
+                self.logger.info("Proxy chain stopped")
+            else:
+                asyncio.run(self.proxy_chain.start())
+                self.logger.info("Proxy chain started")
+            # Rebuild menu after operation completes
+            self._icon.menu = self._build_menu()
+        threading.Thread(target=_do_toggle, daemon=True).start()
 
     def _action_open_web(self, icon, item):
         web_path = Path(__file__).parent.parent / "web" / "index.html"

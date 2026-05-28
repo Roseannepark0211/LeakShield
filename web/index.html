@@ -144,7 +144,7 @@ header{text-align:center;margin-bottom:40px}
 }
 
 /* ========== RESULTS ========== */
-.results{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .results.hidden{display:none}
 
 /* ========== CARD ========== */
@@ -153,10 +153,11 @@ header{text-align:center;margin-bottom:40px}
   backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   border:1px solid rgba(0,240,255,0.1);
   border-left:3px solid var(--cyan);
-  border-radius:4px;padding:20px;
+  border-radius:6px;padding:24px;
   position:relative;overflow:hidden;
   opacity:0;transform:translateY(20px);
   animation:cardIn 0.5s ease forwards;
+  min-height:120px;
 }
 .card.safe{border-left-color:var(--green)}
 .card.warning{border-left-color:var(--amber)}
@@ -179,15 +180,15 @@ header{text-align:center;margin-bottom:40px}
   display:flex;align-items:center;gap:10px;margin-bottom:14px;
   position:relative;z-index:1;
 }
-.card-icon{color:var(--cyan);font-size:1.1rem}
+.card-icon{color:var(--cyan);font-size:1.2rem}
 .card-title{
-  font-size:0.8rem;letter-spacing:3px;color:var(--text-dim);
+  font-size:0.85rem;letter-spacing:3px;color:var(--text-dim);
   text-transform:uppercase;flex:1;
 }
 
 /* Badge */
 .badge{
-  font-size:0.65rem;letter-spacing:2px;padding:3px 12px;
+  font-size:0.7rem;letter-spacing:2px;padding:4px 14px;
   border:1px solid var(--text-dim);border-radius:20px;
   color:var(--text-dim);text-transform:uppercase;
 }
@@ -205,9 +206,10 @@ header{text-align:center;margin-bottom:40px}
 
 /* IP display with typewriter */
 .ip-display{
-  font-size:1.4rem;font-weight:700;color:var(--cyan);
-  text-shadow:0 0 6px rgba(0,240,255,0.4);
-  min-height:1.8em;
+  font-size:1.6rem;font-weight:700;color:var(--cyan);
+  text-shadow:0 0 8px rgba(0,240,255,0.4);
+  min-height:2em;
+  letter-spacing:1px;
 }
 .ip-display .char{
   display:inline-block;opacity:0;
