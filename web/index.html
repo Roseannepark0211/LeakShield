@@ -357,7 +357,7 @@ header{text-align:center;margin-bottom:40px}
     </div>
     <div class="control-info">
       <span id="apiStatus" class="api-status">连接中...</span>
-      <span id="proxyInfo" class="proxy-info"></span>
+      <span id="proxyAddress" class="proxy-info"></span>
     </div>
   </div>
 
@@ -532,7 +532,7 @@ function updateControlStatus(status){
   const chainBtn=document.getElementById('btnProxyChain');
   const ksStatus=document.getElementById('ksStatus');
   const chainStatus=document.getElementById('chainStatus');
-  const proxyInfo=document.getElementById('proxyInfo');
+  const proxyAddress=document.getElementById('proxyAddress');
 
   // Update Kill Switch
   if(status.kill_switch_active){
@@ -554,7 +554,7 @@ function updateControlStatus(status){
 
   // Update proxy info
   if(status.proxy_host&&status.proxy_port){
-    proxyInfo.textContent=`代理: ${status.proxy_host}:${status.proxy_port}`;
+    proxyAddress.textContent=`代理: ${status.proxy_host}:${status.proxy_port}`;
   }
 
   // Show admin warning
