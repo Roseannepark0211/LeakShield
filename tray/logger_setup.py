@@ -1,9 +1,9 @@
 """Logging configuration for IP_cover."""
 
 import logging
-import os
-from datetime import datetime
 from pathlib import Path
+
+
 
 
 def setup_logger(config: dict) -> logging.Logger:
