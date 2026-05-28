@@ -17,12 +17,6 @@ except ImportError:
 
 def notify(title: str, message: str, level: str = "info") -> None:
     """Show a Windows notification."""
-    icon_map = {
-        "safe": None,
-        "warning": None,
-        "danger": None,
-    }
-
     if HAS_TOAST:
         try:
             _toaster.show_toast(
