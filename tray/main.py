@@ -60,9 +60,12 @@ class IPCoverApp:
         )
 
     def _show_message(self, title: str, message: str):
-        """Show a message box (more reliable than toast on Windows 11)."""
+        """Show a message box in a separate thread (non-blocking)."""
         import ctypes
-        ctypes.windll.user32.MessageBoxW(0, message, title, 0x40)  # MB_ICONINFORMATION
+        threading.Thread(
+            target=lambda: ctypes.windll.user32.MessageBoxW(0, message, title, 0x40),
+            daemon=True
+        ).start()
 
     def _build_menu(self) -> pystray.Menu:
         """Build the tray context menu."""
