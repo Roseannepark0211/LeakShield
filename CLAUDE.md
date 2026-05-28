@@ -38,7 +38,7 @@ start web/index.html
 ## Config
 
 首次运行会在项目根目录生成 `config.json`，可修改：
-- `proxy_host` / `proxy_port` — 代理地址（默认 127.0.0.1:7890）
+- `proxy_host` / `proxy_port` — 代理地址（默认 127.0.0.1:7897）
 - `check_interval` — 检测间隔秒数（默认 30）
 - `network_interface` — 断网命令的网络接口名（默认 "以太网"）
 - `ip_whitelist` — 可信出口IP白名单
