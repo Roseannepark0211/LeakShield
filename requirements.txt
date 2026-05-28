@@ -1,6 +1,7 @@
 pystray>=0.19.5
 Pillow>=10.0.0
 requests>=2.31.0
+PySocks>=1.7.1
 win10toast>=0.9
 aiohttp>=3.9.0
 python-socks[asyncio]>=2.0.0
