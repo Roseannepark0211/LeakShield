@@ -775,23 +775,16 @@ async function runDetection(){
   let leakDetected=false, dnsLeak=null, webrtcIPs=null;
   const issues=[];
 
-  // 1. Fetch proxy exit IP (try API first, then direct)
+  // 1. Fetch proxy exit IP (use API for accurate proxy IP)
   setBadge('badgeProxy','scanning','扫描中');
   try{
     if(apiConnected){
       const apiResult=await apiGet('/api/detect');
       if(apiResult&&apiResult.result){
         proxyIP=apiResult.result.proxy_ip;
-        directIP=apiResult.result.direct_ip;
         typewriter(document.getElementById('proxyInfo'),proxyIP||'--',30);
         setBadge('badgeProxy','safe','已获取');
         document.getElementById('cardProxy').classList.add('safe');
-        // Also set direct IP
-        if(directIP){
-          typewriter(document.getElementById('directInfo'),directIP,30);
-          setBadge('badgeDirect','safe','已获取');
-          document.getElementById('cardDirect').classList.add('safe');
-        }
       }else{
         throw new Error('API返回无效');
       }
@@ -809,20 +802,18 @@ async function runDetection(){
   }
   await sleep(300);
 
-  // 2. Fetch direct IP if not already set
-  if(!directIP){
-    setBadge('badgeDirect','scanning','扫描中');
-    try{
-      directIP=await fetchDirectIP();
-      typewriter(document.getElementById('directInfo'),directIP,30);
-      setBadge('badgeDirect','safe','已获取');
-      document.getElementById('cardDirect').classList.add('safe');
-    }catch(e){
-      document.getElementById('directInfo').textContent='不可用: '+e.message;
-      setBadge('badgeDirect','warning','不可用');
-      document.getElementById('cardDirect').classList.add('warning');
-      directIP=null;
-    }
+  // 2. Fetch direct IP using browser (domestic service may work differently)
+  setBadge('badgeDirect','scanning','扫描中');
+  try{
+    directIP=await fetchDirectIP();
+    typewriter(document.getElementById('directInfo'),directIP,30);
+    setBadge('badgeDirect','safe','已获取');
+    document.getElementById('cardDirect').classList.add('safe');
+  }catch(e){
+    document.getElementById('directInfo').textContent='不可用: '+e.message;
+    setBadge('badgeDirect','warning','不可用');
+    document.getElementById('cardDirect').classList.add('warning');
+    directIP=null;
   }
   await sleep(300);
 
