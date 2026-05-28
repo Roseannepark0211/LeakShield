@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IP_cover - Network Security Scanner</title>
+<style>
+/* ========== RESET & BASE ========== */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --cyan:#00f0ff;
+  --magenta:#ff00aa;
+  --green:#00ff88;
+  --amber:#ffaa00;
+  --red:#ff0044;
+  --bg:#0a0a0f;
+  --card-bg:rgba(10,10,20,0.65);
+  --text:#c8d6e5;
+  --text-dim:#5a6a7a;
+}
+html{font-size:16px}
+body{
+  font-family:Consolas,'Courier New',monospace;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  overflow-x:hidden;
+  position:relative;
+}
+
+/* ========== ANIMATED GRID BACKGROUND ========== */
+.grid-bg{
+  position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+}
+.grid-bg::before{
+  content:'';position:absolute;inset:0;
+  background:
+    repeating-linear-gradient(90deg,rgba(0,240,255,0.03) 0,rgba(0,240,255,0.03) 1px,transparent 1px,transparent 80px),
+    repeating-linear-gradient(0deg,rgba(0,240,255,0.03) 0,rgba(0,240,255,0.03) 1px,transparent 1px,transparent 80px);
+  transform:perspective(500px) rotateX(60deg);
+  transform-origin:center top;
+  animation:gridScroll 8s linear infinite;
+}
+@keyframes gridScroll{
+  0%{transform:perspective(500px) rotateX(60deg) translateY(0)}
+  100%{transform:perspective(500px) rotateX(60deg) translateY(80px)}
+}
+
+/* ========== FLOATING PARTICLES ========== */
+.particles{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.particle{
+  position:absolute;bottom:-10px;width:3px;height:3px;border-radius:50%;
+  background:var(--cyan);opacity:0;
+  animation:floatUp linear infinite;
+}
+@keyframes floatUp{
+  0%{opacity:0;transform:translateY(0) scale(1)}
+  10%{opacity:0.8}
+  90%{opacity:0.3}
+  100%{opacity:0;transform:translateY(-100vh) scale(0.3)}
+}
+
+/* ========== CONTAINER ========== */
+.container{
+  position:relative;z-index:1;max-width:720px;margin:0 auto;padding:40px 20px 60px;
+}
+
+/* ========== HEADER ========== */
+header{text-align:center;margin-bottom:40px}
+.subtitle{
+  font-size:0.75rem;letter-spacing:6px;color:var(--text-dim);
+  text-transform:uppercase;margin-top:8px;
+}
+
+/* ========== GLITCH TITLE ========== */
+.glitch{
+  font-family:'Segoe UI',Arial,sans-serif;
+  font-size:clamp(2.2rem,7vw,3.6rem);
+  font-weight:900;color:var(--cyan);
+  text-shadow:0 0 10px var(--cyan),0 0 40px rgba(0,240,255,0.3);
+  position:relative;display:inline-block;
+  animation:flicker 4s infinite;
+}
+.glitch::before,.glitch::after{
+  content:attr(data-text);position:absolute;left:0;top:0;
+  width:100%;height:100%;overflow:hidden;
+}
+.glitch::before{
+  color:var(--magenta);z-index:-1;
+  animation:glitch1 3s infinite linear alternate-reverse;
+}
+.glitch::after{
+  color:var(--green);z-index:-2;
+  animation:glitch2 2s infinite linear alternate-reverse;
+}
+@keyframes glitch1{
+  0%{clip-path:inset(20% 0 60% 0);transform:translate(-2px,2px)}
+  20%{clip-path:inset(60% 0 10% 0);transform:translate(2px,-1px)}
+  40%{clip-path:inset(40% 0 40% 0);transform:translate(-1px,2px)}
+  60%{clip-path:inset(80% 0 5% 0);transform:translate(1px,-2px)}
+  80%{clip-path:inset(10% 0 70% 0);transform:translate(-2px,1px)}
+  100%{clip-path:inset(30% 0 50% 0);transform:translate(2px,2px)}
+}
+@keyframes glitch2{
+  0%{clip-path:inset(70% 0 10% 0);transform:translate(2px,-2px)}
+  25%{clip-path:inset(15% 0 65% 0);transform:translate(-1px,1px)}
+  50%{clip-path:inset(50% 0 30% 0);transform:translate(2px,-1px)}
+  75%{clip-path:inset(5% 0 80% 0);transform:translate(-2px,2px)}
+  100%{clip-path:inset(35% 0 45% 0);transform:translate(1px,-2px)}
+}
+@keyframes flicker{
+  0%,100%{opacity:1}
+  92%{opacity:1}93%{opacity:0.7}94%{opacity:1}
+  96%{opacity:0.8}97%{opacity:1}
+}
+
+/* ========== SCAN BUTTON ========== */
+.scan-btn{
+  display:block;margin:0 auto 40px;padding:16px 48px;
+  background:transparent;border:2px solid var(--cyan);
+  color:var(--cyan);font-family:inherit;font-size:1.1rem;
+  font-weight:700;letter-spacing:4px;cursor:pointer;
+  position:relative;overflow:hidden;transition:all 0.3s;
+  text-transform:uppercase;
+}
+.scan-btn:hover{
+  box-shadow:0 0 20px rgba(0,240,255,0.4),0 0 60px rgba(0,240,255,0.15);
+  text-shadow:0 0 8px var(--cyan);
+}
+.scan-btn:active{transform:scale(0.97)}
+.scan-btn.scanning{
+  pointer-events:none;border-color:var(--magenta);color:var(--magenta);
+}
+.scan-btn-sweep{
+  position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(0,240,255,0.15),transparent);
+  transition:none;
+}
+.scan-btn.scanning .scan-btn-sweep{
+  animation:sweepBtn 1.2s ease-in-out infinite;
+}
+@keyframes sweepBtn{
+  0%{left:-100%}100%{left:100%}
+}
+
+/* ========== RESULTS ========== */
+.results{display:flex;flex-direction:column;gap:20px}
+.results.hidden{display:none}
+
+/* ========== CARD ========== */
+.card{
+  background:var(--card-bg);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(0,240,255,0.1);
+  border-left:3px solid var(--cyan);
+  border-radius:4px;padding:20px;
+  position:relative;overflow:hidden;
+  opacity:0;transform:translateY(20px);
+  animation:cardIn 0.5s ease forwards;
+}
+.card.safe{border-left-color:var(--green)}
+.card.warning{border-left-color:var(--amber)}
+.card.danger{border-left-color:var(--red)}
+
+/* Scan-line overlay */
+.card::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(
+    0deg,transparent,transparent 2px,rgba(0,0,0,0.08) 2px,rgba(0,0,0,0.08) 4px
+  );
+}
+@keyframes cardIn{
+  to{opacity:1;transform:translateY(0)}
+}
+
+/* Card header */
+.card-header{
+  display:flex;align-items:center;gap:10px;margin-bottom:14px;
+  position:relative;z-index:1;
+}
+.card-icon{color:var(--cyan);font-size:1.1rem}
+.card-title{
+  font-size:0.8rem;letter-spacing:3px;color:var(--text-dim);
+  text-transform:uppercase;flex:1;
+}
+
+/* Badge */
+.badge{
+  font-size:0.65rem;letter-spacing:2px;padding:3px 12px;
+  border:1px solid var(--text-dim);border-radius:20px;
+  color:var(--text-dim);text-transform:uppercase;
+}
+.badge.safe{border-color:var(--green);color:var(--green);box-shadow:0 0 8px rgba(0,255,136,0.3)}
+.badge.warning{border-color:var(--amber);color:var(--amber);box-shadow:0 0 8px rgba(255,170,0,0.3)}
+.badge.danger{border-color:var(--red);color:var(--red);box-shadow:0 0 8px rgba(255,0,68,0.3)}
+.badge.scanning{border-color:var(--magenta);color:var(--magenta);animation:badgePulse 1s ease infinite}
+@keyframes badgePulse{
+  0%,100%{box-shadow:0 0 4px rgba(255,0,170,0.3)}
+  50%{box-shadow:0 0 12px rgba(255,0,170,0.6)}
+}
+
+/* Card body */
+.card-body{position:relative;z-index:1}
+
+/* IP display with typewriter */
+.ip-display{
+  font-size:1.4rem;font-weight:700;color:var(--cyan);
+  text-shadow:0 0 6px rgba(0,240,255,0.4);
+  min-height:1.8em;
+}
+.ip-display .char{
+  display:inline-block;opacity:0;
+  animation:typeChar 0.04s forwards;
+}
+@keyframes typeChar{to{opacity:1}}
+
+/* Geo matrix rows */
+.geo-matrix .geo-row{
+  display:flex;justify-content:space-between;padding:6px 0;
+  border-bottom:1px solid rgba(0,240,255,0.05);
+  opacity:0;transform:translateX(-10px);
+}
+.geo-row.reveal{animation:rowIn 0.3s ease forwards}
+@keyframes rowIn{to{opacity:1;transform:translateX(0)}}
+.geo-label{color:var(--text-dim);font-size:0.8rem;letter-spacing:2px;text-transform:uppercase}
+.geo-value{color:var(--text);font-size:0.9rem;text-align:right}
+
+/* ========== ADVICE PANEL ========== */
+.advice{
+  margin-top:10px;padding:18px 20px;
+  border:1px solid rgba(0,240,255,0.15);border-radius:4px;
+  background:rgba(0,240,255,0.03);font-size:0.85rem;line-height:1.7;
+  color:var(--text);opacity:0;transform:translateY(10px);
+  animation:cardIn 0.4s ease forwards;
+}
+.advice.hidden{display:none}
+.advice.danger{border-color:rgba(255,0,68,0.3);background:rgba(255,0,68,0.04)}
+.advice.warning{border-color:rgba(255,170,0,0.3);background:rgba(255,170,0,0.04)}
+.advice.safe{border-color:rgba(0,255,136,0.3);background:rgba(0,255,136,0.04)}
+.advice-title{font-weight:700;margin-bottom:6px;letter-spacing:2px;text-transform:uppercase;font-size:0.75rem}
+
+/* ========== UTILITY ========== */
+.text-safe{color:var(--green)}
+.text-warning{color:var(--amber)}
+.text-danger{color:var(--red)}
+.text-dim{color:var(--text-dim)}
+.mt-2{margin-top:8px}
+
+/* ========== RESPONSIVE ========== */
+@media(max-width:480px){
+  .container{padding:24px 14px 40px}
+  .scan-btn{padding:14px 32px;font-size:0.95rem;letter-spacing:3px}
+  .ip-display{font-size:1.1rem}
+  .card{padding:16px}
+}
+</style>
+</head>
+<body>
+
+<!-- Background layers -->
+<div class="grid-bg"></div>
+<div class="particles" id="particles"></div>
+
+<!-- Main content -->
+<div class="container">
+  <header>
+    <h1 class="glitch" data-text="IP_cover">IP_cover</h1>
+    <p class="subtitle">NETWORK SECURITY SCANNER</p>
+  </header>
+
+  <button id="btnScan" class="scan-btn" onclick="runDetection()">
+    <span class="scan-btn-text">INITIATE SCAN</span>
+    <span class="scan-btn-sweep"></span>
+  </button>
+
+  <div id="results" class="results hidden">
+
+    <!-- Card: Proxy Exit IP -->
+    <div class="card" id="cardProxy" style="animation-delay:0.05s">
+      <div class="card-header">
+        <span class="card-icon">&#9670;</span>
+        <span class="card-title">PROXY EXIT IP</span>
+        <span class="badge" id="badgeProxy">STANDBY</span>
+      </div>
+      <div class="card-body">
+        <div class="ip-display" id="proxyInfo">--</div>
+      </div>
+    </div>
+
+    <!-- Card: Direct IP -->
+    <div class="card" id="cardDirect" style="animation-delay:0.1s">
+      <div class="card-header">
+        <span class="card-icon">&#9670;</span>
+        <span class="card-title">DIRECT IP</span>
+        <span class="badge" id="badgeDirect">STANDBY</span>
+      </div>
+      <div class="card-body">
+        <div class="ip-display" id="directInfo">--</div>
+      </div>
+    </div>
+
+    <!-- Card: Leak Detection -->
+    <div class="card" id="cardLeak" style="animation-delay:0.15s">
+      <div class="card-header">
+        <span class="card-icon">&#9670;</span>
+        <span class="card-title">IP LEAK STATUS</span>
+        <span class="badge" id="badgeLeak">STANDBY</span>
+      </div>
+      <div class="card-body">
+        <div class="ip-display" id="leakInfo">--</div>
+      </div>
+    </div>
+
+    <!-- Card: DNS Leak -->
+    <div class="card" id="cardDNS" style="animation-delay:0.2s">
+      <div class="card-header">
+        <span class="card-icon">&#9670;</span>
+        <span class="card-title">DNS LEAK CHECK</span>
+        <span class="badge" id="badgeDNS">STANDBY</span>
+      </div>
+      <div class="card-body">
+        <div class="ip-display" id="dnsInfo">--</div>
+      </div>
+    </div>
+
+    <!-- Card: WebRTC Leak -->
+    <div class="card" id="cardWebRTC" style="animation-delay:0.25s">
+      <div class="card-header">
+        <span class="card-icon">&#9670;</span>
+        <span class="card-title">WEBRTC LEAK CHECK</span>
+        <span class="badge" id="badgeWebRTC">STANDBY</span>
+      </div>
+      <div class="card-body">
+        <div class="ip-display" id="webrtcInfo">--</div>
+      </div>
+    </div>
+
+    <!-- Card: Geo Details -->
+    <div class="card" id="cardGeo" style="animation-delay:0.3s">
+      <div class="card-header">
+        <span class="card-icon">&#9670;</span>
+        <span class="card-title">EXIT NODE DETAILS</span>
+      </div>
+      <div class="card-body">
+        <div class="geo-matrix" id="geoDetails"></div>
+      </div>
+    </div>
+
+    <!-- Advice panel -->
+    <div id="advice" class="advice hidden"></div>
+  </div>
+</div>
+
+<script>
+/* ========== PARTICLES ========== */
+(function initParticles(){
+  const c=document.getElementById('particles');
+  const count=Math.min(30,Math.floor(window.innerWidth/30));
+  for(let i=0;i<count;i++){
+    const p=document.createElement('div');
+    p.className='particle';
+    p.style.left=Math.random()*100+'%';
+    p.style.animationDuration=(8+Math.random()*12)+'s';
+    p.style.animationDelay=(Math.random()*10)+'s';
+    p.style.width=p.style.height=(1+Math.random()*3)+'px';
+    p.style.opacity=0;
+    const hue=Math.random()>0.5?'180':'300';
+    p.style.background=`hsl(${hue},100%,70%)`;
+    c.appendChild(p);
+  }
+})();
+
+/* ========== HELPERS ========== */
+function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
+
+function typewriter(el,text,speed){
+  el.innerHTML='';
+  const chars=text.split('');
+  chars.forEach((ch,i)=>{
+    const span=document.createElement('span');
+    span.className='char';
+    span.style.animationDelay=(i*speed)+'ms';
+    span.textContent=ch;
+    el.appendChild(span);
+  });
+}
+
+function setBadge(id,cls,text){
+  const b=document.getElementById(id);
+  b.className='badge '+cls;
+  b.textContent=text;
+}
+
+function revealCard(id){
+  const card=document.getElementById(id);
+  card.style.animation='none';
+  card.offsetHeight; // reflow
+  card.style.animation='';
+}
+
+function revealGeoRows(){
+  const rows=document.querySelectorAll('#geoDetails .geo-row');
+  rows.forEach((r,i)=>{
+    setTimeout(()=>r.classList.add('reveal'),i*80);
+  });
+}
+
+/* ========== DETECTION FUNCTIONS ========== */
+async function fetchIP(){
+  const res=await fetch('https://api.ipify.org?format=json');
+  if(!res.ok) throw new Error('ipify HTTP '+res.status);
+  const data=await res.json();
+  return data.ip;
+}
+
+async function fetchGeo(ip){
+  const url='https://ipapi.com/json/'+encodeURIComponent(ip)+'?fields=status,country,countryCode,regionName,city,isp,org,as,query';
+  const res=await fetch(url);
+  if(!res.ok) throw new Error('ipapi HTTP '+res.status);
+  return await res.json();
+}
+
+function detectWebRTC(proxyIP){
+  return new Promise((resolve)=>{
+    const ips=new Set();
+    let done=false;
+    const finish=()=>{
+      if(done)return;done=true;
+      try{pc.close();}catch(e){}
+      resolve(ips);
+    };
+    const timeout=setTimeout(finish,4000);
+
+    let pc;
+    try{
+      pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+    }catch(e){
+      clearTimeout(timeout);
+      resolve(ips);
+      return;
+    }
+
+    pc.onicecandidate=(e)=>{
+      if(!e.candidate)return;
+      const parts=e.candidate.candidate.split(' ');
+      const ip=parts[4];
+      if(ip&&ip!=='0.0.0.0') ips.add(ip);
+    };
+    pc.onicegatheringstatechange=()=>{
+      if(pc.iceGatheringState==='complete'){clearTimeout(timeout);finish();}
+    };
+
+    try{
+      pc.createDataChannel('');
+      pc.createOffer().then(d=>pc.setLocalDescription(d)).catch(()=>{});
+    }catch(e){
+      clearTimeout(timeout);
+      finish();
+    }
+  });
+}
+
+async function detectDNSLeak(){
+  try{
+    const q=encodeURIComponent('google.com');
+    const res=await fetch('https://cloudflare-dns.com/dns-query?name='+q+'&type=A',{
+      headers:{'Accept':'application/dns-json'}
+    });
+    if(!res.ok) return {ok:false,error:'HTTP '+res.status};
+    const data=await res.json();
+    const answers=(data.Answer||[]).map(a=>a.data).filter(d=>/^\d+\.\d+\.\d+\.\d+$/.test(d));
+    return {ok:true,answers};
+  }catch(e){
+    return {ok:false,error:e.message};
+  }
+}
+
+/* ========== MAIN ORCHESTRATOR ========== */
+async function runDetection(){
+  const btn=document.getElementById('btnScan');
+  const results=document.getElementById('results');
+  const advice=document.getElementById('advice');
+
+  if(btn.classList.contains('scanning')) return;
+  btn.classList.add('scanning');
+  btn.querySelector('.scan-btn-text').textContent='SCANNING...';
+  advice.classList.add('hidden');
+  advice.className='advice hidden';
+
+  // Show results container & reset cards
+  results.classList.remove('hidden');
+  ['cardProxy','cardDirect','cardLeak','cardDNS','cardWebRTC','cardGeo'].forEach(id=>{
+    const c=document.getElementById(id);
+    c.className='card';
+    c.style.animation='none';c.offsetHeight;c.style.animation='';
+  });
+
+  let proxyIP=null, directIP=null;
+  let leakDetected=false, dnsLeak=null, webrtcIPs=null;
+  const issues=[];
+
+  // 1. Fetch proxy exit IP
+  setBadge('badgeProxy','scanning','SCANNING');
+  try{
+    proxyIP=await fetchIP();
+    typewriter(document.getElementById('proxyInfo'),proxyIP,30);
+    setBadge('badgeProxy','safe','DETECTED');
+    document.getElementById('cardProxy').classList.add('safe');
+  }catch(e){
+    document.getElementById('proxyInfo').textContent='FAILED: '+e.message;
+    setBadge('badgeProxy','danger','ERROR');
+    document.getElementById('cardProxy').classList.add('danger');
+    issues.push('Could not determine exit IP.');
+  }
+  await sleep(300);
+
+  // 2. Fetch direct IP
+  setBadge('badgeDirect','scanning','SCANNING');
+  try{
+    directIP=await fetchIP();
+    typewriter(document.getElementById('directInfo'),directIP,30);
+    setBadge('badgeDirect','safe','RETRIEVED');
+    document.getElementById('cardDirect').classList.add('safe');
+  }catch(e){
+    document.getElementById('directInfo').textContent='BLOCKED (proxy active)';
+    setBadge('badgeDirect','safe','BLOCKED');
+    document.getElementById('cardDirect').classList.add('safe');
+    directIP=null;
+  }
+  await sleep(300);
+
+  // 3. Compare IPs for leak
+  setBadge('badgeLeak','scanning','ANALYZING');
+  if(proxyIP&&directIP){
+    if(proxyIP===directIP){
+      leakDetected=true;
+      document.getElementById('leakInfo').innerHTML='<span class="text-danger">LEAK DETECTED</span> -- Direct IP matches proxy IP';
+      setBadge('badgeLeak','danger','LEAK');
+      document.getElementById('cardLeak').classList.add('danger');
+      issues.push('Your real IP matches the proxy exit IP. Your VPN/proxy may not be active.');
+    }else{
+      document.getElementById('leakInfo').innerHTML='<span class="text-safe">NO LEAK</span> -- IPs differ';
+      setBadge('badgeLeak','safe','SECURE');
+      document.getElementById('cardLeak').classList.add('safe');
+    }
+  }else if(proxyIP&&!directIP){
+    document.getElementById('leakInfo').innerHTML='<span class="text-safe">NO LEAK</span> -- Direct IP blocked by proxy';
+    setBadge('badgeLeak','safe','SECURE');
+    document.getElementById('cardLeak').classList.add('safe');
+  }else{
+    document.getElementById('leakInfo').textContent='Unable to determine';
+    setBadge('badgeLeak','warning','UNKNOWN');
+    document.getElementById('cardLeak').classList.add('warning');
+  }
+  await sleep(300);
+
+  // 4. DNS leak check
+  setBadge('badgeDNS','scanning','SCANNING');
+  dnsLeak=await detectDNSLeak();
+  if(dnsLeak.ok){
+    if(dnsLeak.answers.length>0){
+      document.getElementById('dnsInfo').innerHTML='Resolved: <span class="text-safe">'+dnsLeak.answers.join(', ')+'</span>';
+      setBadge('badgeDNS','safe','OK');
+      document.getElementById('cardDNS').classList.add('safe');
+    }else{
+      document.getElementById('dnsInfo').innerHTML='<span class="text-warning">No A records returned</span>';
+      setBadge('badgeDNS','warning','EMPTY');
+      document.getElementById('cardDNS').classList.add('warning');
+    }
+  }else{
+    document.getElementById('dnsInfo').innerHTML='<span class="text-warning">Check failed: '+dnsLeak.error+'</span>';
+    setBadge('badgeDNS','warning','ERROR');
+    document.getElementById('cardDNS').classList.add('warning');
+    issues.push('DNS leak check could not complete.');
+  }
+  await sleep(300);
+
+  // 5. WebRTC leak check
+  setBadge('badgeWebRTC','scanning','SCANNING');
+  try{
+    webrtcIPs=await detectWebRTC(proxyIP);
+    if(webrtcIPs.size===0){
+      document.getElementById('webrtcInfo').innerHTML='<span class="text-safe">No IPs exposed via WebRTC</span>';
+      setBadge('badgeWebRTC','safe','SECURE');
+      document.getElementById('cardWebRTC').classList.add('safe');
+    }else{
+      const ipArr=[...webrtcIPs];
+      const exposed=ipArr.filter(ip=>ip!==proxyIP);
+      if(exposed.length>0){
+        document.getElementById('webrtcInfo').innerHTML='Exposed: <span class="text-danger">'+ipArr.join(', ')+'</span>';
+        setBadge('badgeWebRTC','danger','LEAK');
+        document.getElementById('cardWebRTC').classList.add('danger');
+        issues.push('WebRTC exposed local/public IPs: '+exposed.join(', '));
+      }else{
+        document.getElementById('webrtcInfo').innerHTML='IPs match proxy: <span class="text-safe">'+ipArr.join(', ')+'</span>';
+        setBadge('badgeWebRTC','safe','MATCH');
+        document.getElementById('cardWebRTC').classList.add('safe');
+      }
+    }
+  }catch(e){
+    document.getElementById('webrtcInfo').innerHTML='<span class="text-warning">WebRTC unavailable: '+e.message+'</span>';
+    setBadge('badgeWebRTC','warning','N/A');
+    document.getElementById('cardWebRTC').classList.add('warning');
+  }
+  await sleep(300);
+
+  // 6. Geo details
+  if(proxyIP){
+    try{
+      const geo=await fetchGeo(proxyIP);
+      const geoEl=document.getElementById('geoDetails');
+      const rows=[
+        ['COUNTRY',(geo.country||'--')+(geo.countryCode?' ('+geo.countryCode+')':'')],
+        ['REGION',geo.regionName||'--'],
+        ['CITY',geo.city||'--'],
+        ['ISP',geo.isp||'--'],
+        ['ORG',geo.org||'--'],
+        ['AS',geo.as||'--'],
+        ['QUERY IP',geo.query||proxyIP]
+      ];
+      geoEl.innerHTML=rows.map(([k,v])=>
+        '<div class="geo-row"><span class="geo-label">'+k+'</span><span class="geo-value">'+v+'</span></div>'
+      ).join('');
+      setTimeout(revealGeoRows,100);
+    }catch(e){
+      document.getElementById('geoDetails').innerHTML='<div class="geo-row reveal"><span class="geo-label">ERROR</span><span class="geo-value text-danger">'+e.message+'</span></div>';
+    }
+  }
+
+  // 7. Advice
+  advice.classList.remove('hidden');
+  if(issues.length>0){
+    advice.className='advice danger';
+    advice.innerHTML='<div class="advice-title text-danger">[!] ISSUES DETECTED</div>'+
+      issues.map(i=>'&gt; '+i).join('<br>')+'<br><br>'+
+      '<span class="text-dim">Recommendation: Verify your VPN/proxy is active and configured correctly. Disable WebRTC in your browser if possible.</span>';
+  }else if(proxyIP){
+    advice.className='advice safe';
+    advice.innerHTML='<div class="advice-title text-safe">[+] ALL CLEAR</div>'+
+      '&gt; Exit IP: '+proxyIP+'<br>'+
+      '&gt; No IP, DNS, or WebRTC leaks detected.<br><br>'+
+      '<span class="text-dim">Your connection appears secure.</span>';
+  }
+
+  // Reset button
+  btn.classList.remove('scanning');
+  btn.querySelector('.scan-btn-text').textContent='INITIATE SCAN';
+}
+</script>
+</body>
+</html>
