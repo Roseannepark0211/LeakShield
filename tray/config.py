@@ -6,7 +6,7 @@ from pathlib import Path
 DEFAULT_CONFIG = {
     # 代理设置
     "proxy_host": "127.0.0.1",
-    "proxy_port": 7890,
+    "proxy_port": 7897,
     "proxy_protocol": "http",  # http / socks5
 
     # 检测设置

@@ -82,6 +82,18 @@ class IPDetector:
             logger.warning(f"Failed to get geo info for {ip}: {e}")
             return None
 
+    def test_proxy_functionality(self) -> bool:
+        """Test if proxy can access blocked sites (Google). Returns True if working."""
+        try:
+            resp = requests.get(
+                "https://www.google.com",
+                proxies={"http": self._proxy_url, "https": self._proxy_url},
+                timeout=8,
+            )
+            return resp.status_code == 200
+        except Exception:
+            return False
+
     def detect_leak(self) -> dict:
         """Run full leak detection. Returns detection result dict."""
         proxy_ip = self.get_proxy_ip()
@@ -101,9 +113,15 @@ class IPDetector:
             status = LeakStatus.SAFE
             reason = "直连被阻断，代理正常工作"
         elif proxy_ip == direct_ip:
-            leak_detected = True
-            status = LeakStatus.DANGER
-            reason = f"代理出口IP与直连IP相同({proxy_ip})，代理未生效！"
+            # IP相同，但代理可能仍在工作（透明代理模式）
+            # 测试代理是否能访问被墙网站
+            if self.test_proxy_functionality():
+                status = LeakStatus.SAFE
+                reason = f"出口IP相同({proxy_ip})，但代理功能正常（透明代理模式）"
+            else:
+                leak_detected = True
+                status = LeakStatus.DANGER
+                reason = f"代理出口IP与直连IP相同({proxy_ip})，代理未生效！"
         elif self._is_domestic_ip(proxy_ip):
             leak_detected = True
             status = LeakStatus.DANGER
