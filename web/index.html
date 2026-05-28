@@ -567,7 +567,7 @@ async function runDetection(){
       // IP相同，测试代理是否能访问被墙网站（透明代理模式）
       const proxyWorking=await testProxyFunctionality();
       if(proxyWorking){
-        document.getElementById('leakInfo').innerHTML='<span class="text-safe">无泄漏</span> — 出口IP相同，但代理功能正常（透明代理模式）';
+        document.getElementById('leakInfo').innerHTML='<span class="text-safe">代理正常</span> — 出口IP: '+proxyIP+'（透明代理模式）<br><span class="text-dim">注：系统全局代理导致直连检测也走代理，后续WebRTC检测可发现真实IP泄漏</span>';
         setBadge('badgeLeak','safe','安全');
         document.getElementById('cardLeak').classList.add('safe');
       }else{
@@ -670,9 +670,19 @@ async function runDetection(){
   advice.classList.remove('hidden');
   if(issues.length>0){
     advice.className='advice danger';
-    advice.innerHTML='<div class="advice-title text-danger">[!] 发现问题</div>'+
-      issues.map(i=>'&gt; '+i).join('<br>')+'<br><br>'+
-      '<span class="text-dim">建议：检查VPN/代理是否正常运行并在正确配置中。如可能，在浏览器中禁用WebRTC。</span>';
+    let adviceHTML='<div class="advice-title text-danger">[!] 发现问题</div>';
+    issues.forEach(i=>{adviceHTML+='&gt; '+i+'<br>'});
+    adviceHTML+='<br>';
+    // 根据具体问题给出建议
+    if(issues.some(i=>i.includes('WebRTC'))){
+      adviceHTML+='<span class="text-dim"><b>WebRTC泄漏修复方法：</b><br>';
+      adviceHTML+='• Chrome: 地址栏输入 chrome://flags/#disable-webrtc ，设为Enabled<br>';
+      adviceHTML+='• Firefox: 地址栏输入 about:config ，搜索 media.peerconnection.enabled ，设为false<br>';
+      adviceHTML+='• 或安装浏览器扩展 "WebRTC Leak Prevent"</span>';
+    }else{
+      adviceHTML+='<span class="text-dim">建议：检查VPN/代理是否正常运行并在正确配置中。</span>';
+    }
+    advice.innerHTML=adviceHTML;
   }else if(proxyIP){
     advice.className='advice safe';
     advice.innerHTML='<div class="advice-title text-safe">[+] 全部正常</div>'+
