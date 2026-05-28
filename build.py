@@ -23,11 +23,15 @@ def main():
     print("[*] 开始打包...")
     print()
 
+    # Check if icon exists
+    icon_path = Path(__file__).parent / "icon.ico"
+    icon_arg = f"--icon={icon_path}" if icon_path.exists() else "--icon=NONE"
+
     cmd = [
         sys.executable, "-m", "PyInstaller",
         "--onefile",                    # Single exe file
         "--console",                    # Keep console for output
-        "--name=LeakShield",              # Output name
+        "--name=LeakShield",            # Output name
         "--add-data=web;web",           # Include web folder
         "--add-data=tray;tray",         # Include tray module
         "--hidden-import=pystray",      # Required imports
@@ -36,7 +40,7 @@ def main():
         "--hidden-import=aiohttp",
         "--hidden-import=python_socks",
         "--hidden-import=win10toast",
-        "--icon=NONE",                  # No icon for now
+        icon_arg,                       # Icon
         "main.py",                      # Entry point
     ]
 
