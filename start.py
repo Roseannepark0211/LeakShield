@@ -1,10 +1,24 @@
 """IP_cover 启动脚本 - 启动API服务器并打开网页"""
 
+import socket
 import subprocess
 import sys
 import time
 import webbrowser
 from pathlib import Path
+
+
+def get_local_ip():
+    """Get the local IP address for LAN access."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(('8.8.8.8', 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return '127.0.0.1'
+
 
 def main():
     print("=" * 50)
@@ -28,7 +42,7 @@ def main():
     try:
         r = requests.get("http://127.0.0.1:18088/api/status", timeout=2)
         if r.status_code == 200:
-            print("[+] API服务器已启动: http://127.0.0.1:18088")
+            print("[+] API服务器已启动")
         else:
             print("[-] API服务器启动失败")
             return
@@ -36,18 +50,24 @@ def main():
         print("[-] API服务器连接失败，请检查端口18088是否被占用")
         return
 
-    # Open web page
-    web_path = Path(__file__).parent / "web" / "index.html"
-    print(f"[*] 打开检测页面: {web_path}")
-    webbrowser.open(str(web_path))
+    # Get access URLs
+    local_ip = get_local_ip()
+    port = 18088
 
     print()
     print("=" * 50)
-    print("IP_cover 已启动!")
-    print("- 网页检测页面已在浏览器中打开")
-    print("- API服务器运行在 http://127.0.0.1:18088")
-    print("- 按 Ctrl+C 退出")
+    print("访问地址:")
+    print(f"  本机: http://127.0.0.1:{port}")
+    print(f"  手机: http://{local_ip}:{port}")
     print("=" * 50)
+    print("手机和电脑需在同一WiFi网络下")
+    print("=" * 50)
+    print()
+
+    # Open web page in browser
+    webbrowser.open(f"http://127.0.0.1:{port}")
+
+    print("[*] 按 Ctrl+C 退出")
     print()
 
     # Keep running
@@ -58,6 +78,7 @@ def main():
         print("\n[*] 正在关闭...")
         api_process.terminate()
         print("[+] 已退出")
+
 
 if __name__ == "__main__":
     main()

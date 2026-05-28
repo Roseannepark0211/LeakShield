@@ -2,8 +2,10 @@
 
 import json
 import logging
+import os
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
 from tray.config import load_config
@@ -43,6 +45,11 @@ class APIHandler(BaseHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
         self.end_headers()
 
+    def _set_html_headers(self, status=200):
+        self.send_response(status)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.end_headers()
+
     def _read_body(self):
         length = int(self.headers.get('Content-Length', 0))
         if length > 0:
@@ -59,14 +66,27 @@ class APIHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
 
+        # API endpoints
         if path == '/api/status':
             self._handle_status()
+            return
         elif path == '/api/detect':
             self._handle_detect()
+            return
         elif path == '/api/details':
             self._handle_details()
-        else:
-            self._send_json({'error': 'Not found'}, 404)
+            return
+
+        # Serve web page
+        if path == '/' or path == '/index.html':
+            web_path = Path(__file__).parent.parent / 'web' / 'index.html'
+            if web_path.exists():
+                self._set_html_headers()
+                with open(web_path, 'rb') as f:
+                    self.wfile.write(f.read())
+                return
+
+        self._send_json({'error': 'Not found'}, 404)
 
     def do_POST(self):
         path = urlparse(self.path).path
@@ -222,18 +242,48 @@ class APIHandler(BaseHTTPRequestHandler):
             self._send_json({'error': '无效操作'}, 400)
 
 
-def start_api_server(port=18088):
+def get_local_ip():
+    """Get the local IP address for LAN access."""
+    import socket
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(('8.8.8.8', 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return '127.0.0.1'
+
+
+def start_api_server(port=18088, lan_access=True):
     """Start the API server in a background thread."""
     init_modules()
-    server = HTTPServer(('127.0.0.1', port), APIHandler)
+    host = '0.0.0.0' if lan_access else '127.0.0.1'
+    server = HTTPServer((host, port), APIHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
+
+    local_ip = get_local_ip()
     logger.info(f"API server started on http://127.0.0.1:{port}")
-    return server
+    if lan_access:
+        logger.info(f"LAN access: http://{local_ip}:{port}")
+
+    return server, local_ip
 
 
 if __name__ == '__main__':
     init_modules()
-    server = HTTPServer(('127.0.0.1', 18088), APIHandler)
-    print("API server running on http://127.0.0.1:18088")
+    port = 18088
+    server = HTTPServer(('0.0.0.0', port), APIHandler)
+    local_ip = get_local_ip()
+
+    print("=" * 50)
+    print("IP_cover API Server")
+    print("=" * 50)
+    print(f"本机访问: http://127.0.0.1:{port}")
+    print(f"手机访问: http://{local_ip}:{port}")
+    print("=" * 50)
+    print("手机和电脑需在同一WiFi网络下")
+    print("=" * 50)
+
     server.serve_forever()
