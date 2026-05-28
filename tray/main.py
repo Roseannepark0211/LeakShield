@@ -62,6 +62,9 @@ class IPCoverApp:
 
     def _build_menu(self) -> pystray.Menu:
         """Build the tray context menu."""
+        chain_status = "开启" if self.proxy_chain.is_running else "关闭"
+        ks_status = "已启用" if self.protector.is_kill_switch_active else "未启用"
+
         return pystray.Menu(
             pystray.MenuItem("立即检测", self._action_check_now),
             pystray.MenuItem("查看详情", self._action_show_details, enabled=lambda _: self._last_result is not None),
@@ -72,15 +75,15 @@ class IPCoverApp:
                 checked=lambda _: self._monitoring,
             ),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Kill Switch", pystray.Menu(
+            pystray.MenuItem(f"Kill Switch ({ks_status})", pystray.Menu(
                 pystray.MenuItem("手动启用", self._action_kill_switch_on),
                 pystray.MenuItem("手动解除", self._action_kill_switch_off),
                 pystray.MenuItem("紧急断网", self._action_emergency_disconnect),
                 pystray.MenuItem("恢复网络", self._action_emergency_reconnect),
             )),
-            pystray.MenuItem("代理链", pystray.Menu(
+            pystray.MenuItem(f"代理链 ({chain_status})", pystray.Menu(
                 pystray.MenuItem(
-                    "启用",
+                    "启用/关闭",
                     self._action_chain_toggle,
                     checked=lambda _: self.proxy_chain.is_running,
                 ),
@@ -165,10 +168,12 @@ class IPCoverApp:
     def _action_kill_switch_on(self, icon, item):
         ok = self.protector.manual_kill_switch_on()
         self.logger.info(f"Kill Switch manual ON: {'OK' if ok else 'FAILED'}")
+        self._icon.menu = self._build_menu()
 
     def _action_kill_switch_off(self, icon, item):
         ok = self.protector.manual_kill_switch_off()
         self.logger.info(f"Kill Switch manual OFF: {'OK' if ok else 'FAILED'}")
+        self._icon.menu = self._build_menu()
 
     def _action_emergency_disconnect(self, icon, item):
         ok = self.protector.emergency_disconnect()
