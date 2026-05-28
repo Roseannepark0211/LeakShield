@@ -78,43 +78,55 @@ class Protector:
 
     def add_to_whitelist(self, ip: str) -> None:
         """Add an IP to the whitelist."""
-        if ip not in self.config["ip_whitelist"]:
-            self.config["ip_whitelist"].append(ip)
+        wl = self.config.get("ip_whitelist", [])
+        if ip not in wl:
+            wl.append(ip)
+            self.config["ip_whitelist"] = wl
             logger.info(f"Added {ip} to whitelist")
 
     def remove_from_whitelist(self, ip: str) -> None:
         """Remove an IP from the whitelist."""
-        if ip in self.config["ip_whitelist"]:
-            self.config["ip_whitelist"].remove(ip)
+        wl = self.config.get("ip_whitelist", [])
+        if ip in wl:
+            wl.remove(ip)
+            self.config["ip_whitelist"] = wl
             logger.info(f"Removed {ip} from whitelist")
 
     def get_whitelist(self) -> list[str]:
         """Get current whitelist."""
-        return self.config["ip_whitelist"].copy()
+        return self.config.get("ip_whitelist", []).copy()
 
     # --- DNS Enforcement ---
 
     def check_dns_settings(self) -> dict:
         """Check if system DNS is pointing to proxy (127.0.0.1)."""
         try:
+            system_dns = self._get_system_dns()
             result = {
-                "system_dns": self._get_system_dns(),
-                "points_to_proxy": False,
+                "system_dns": system_dns,
+                "points_to_proxy": system_dns in ("127.0.0.1", "::1"),
                 "dns_leak_detected": False,
+                "resolved_ip": None,
             }
 
             test_domain = self.config.get("dns_check_domain", "google.com")
             try:
                 resolved = socket.gethostbyname(test_domain)
                 result["resolved_ip"] = resolved
-                result["dns_leak_detected"] = self._is_domestic_ip(resolved) and test_domain.endswith(".com")
+                result["dns_leak_detected"] = self._is_domestic_ip(resolved)
             except socket.gaierror:
-                result["resolved_ip"] = None
+                pass
 
             return result
         except Exception as e:
             logger.error(f"DNS check failed: {e}")
-            return {"error": str(e)}
+            return {
+                "system_dns": None,
+                "points_to_proxy": False,
+                "dns_leak_detected": False,
+                "resolved_ip": None,
+                "error": str(e),
+            }
 
     def _get_system_dns(self) -> Optional[str]:
         """Get the current system DNS server."""
@@ -125,8 +137,8 @@ class Protector:
                 capture_output=True, text=True, timeout=5,
             )
             for line in result.stdout.split("\n"):
-                if "DNS" in line and ":" in line:
-                    parts = line.split(":")
+                if "DNS Servers" in line and ":" in line:
+                    parts = line.split(":", 1)
                     if len(parts) == 2:
                         dns = parts[1].strip()
                         if dns and dns[0].isdigit():
