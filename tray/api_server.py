@@ -1,4 +1,4 @@
-"""Local API server for IP_cover web interface."""
+"""Local API server for LeakShield web interface."""
 
 import json
 import logging
@@ -278,7 +278,7 @@ if __name__ == '__main__':
     local_ip = get_local_ip()
 
     print("=" * 50)
-    print("IP_cover API Server")
+    print("LeakShield API Server")
     print("=" * 50)
     print(f"本机访问: http://127.0.0.1:{port}")
     print(f"手机访问: http://{local_ip}:{port}")

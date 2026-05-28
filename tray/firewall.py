@@ -5,9 +5,9 @@ import subprocess
 
 logger = logging.getLogger(__name__)
 
-RULE_NAME_BLOCK = "IPCover_KillSwitch_BlockAll"
-RULE_NAME_ALLOW_PROXY = "IPCover_KillSwitch_AllowProxy"
-RULE_NAME_ALLOW_LOOPBACK = "IPCover_KillSwitch_AllowLoopback"
+RULE_NAME_BLOCK = "LeakShield_KillSwitch_BlockAll"
+RULE_NAME_ALLOW_PROXY = "LeakShield_KillSwitch_AllowProxy"
+RULE_NAME_ALLOW_LOOPBACK = "LeakShield_KillSwitch_AllowLoopback"
 
 
 def _run_netsh(args: list[str]) -> tuple[bool, str]:

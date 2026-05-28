@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-IP_cover — IP泄漏检测与防护工具，通过本地API服务器+网页界面提供跨平台检测和控制。
+LeakShield — IP泄漏检测与防护工具，通过本地API服务器+网页界面提供跨平台检测和控制。
 
 ## Architecture
 

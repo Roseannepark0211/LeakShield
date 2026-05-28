@@ -1,4 +1,4 @@
-"""IP_cover 打包脚本 - 使用 PyInstaller 打包成 exe"""
+"""LeakShield 打包脚本 - 使用 PyInstaller 打包成 exe"""
 
 import subprocess
 import sys
@@ -7,7 +7,7 @@ from pathlib import Path
 
 def main():
     print("=" * 50)
-    print("IP_cover 打包工具")
+    print("LeakShield 打包工具")
     print("=" * 50)
     print()
 
@@ -27,7 +27,7 @@ def main():
         sys.executable, "-m", "PyInstaller",
         "--onefile",                    # Single exe file
         "--console",                    # Keep console for output
-        "--name=IP_cover",              # Output name
+        "--name=LeakShield",              # Output name
         "--add-data=web;web",           # Include web folder
         "--add-data=tray;tray",         # Include tray module
         "--hidden-import=pystray",      # Required imports
@@ -47,11 +47,11 @@ def main():
         print()
         print("=" * 50)
         print("[+] 打包成功!")
-        print(f"[+] 输出文件: dist/IP_cover.exe")
+        print(f"[+] 输出文件: dist/LeakShield.exe")
         print("=" * 50)
         print()
         print("使用方法:")
-        print("  双击 IP_cover.exe 启动")
+        print("  双击 LeakShield.exe 启动")
         print("  或右键 → 以管理员身份运行 (Kill Switch功能需要)")
     else:
         print()

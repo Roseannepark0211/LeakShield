@@ -1,4 +1,4 @@
-"""IP_cover 启动脚本 - 启动API服务器并打开网页"""
+"""LeakShield 启动脚本 - 启动API服务器并打开网页"""
 
 import socket
 import subprocess
@@ -22,7 +22,7 @@ def get_local_ip():
 
 def main():
     print("=" * 50)
-    print("IP_cover - IP泄漏检测与防护工具")
+    print("LeakShield - IP泄漏检测与防护工具")
     print("=" * 50)
     print()
 

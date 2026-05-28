@@ -1,4 +1,4 @@
-"""IP_cover 主入口 - 用于打包"""
+"""LeakShield 主入口 - 用于打包"""
 
 import socket
 import sys
@@ -33,7 +33,7 @@ def get_local_ip():
 
 def main():
     print("=" * 50)
-    print("IP_cover - IP泄漏检测与防护工具")
+    print("LeakShield - IP泄漏检测与防护工具")
     print("=" * 50)
     print()
 

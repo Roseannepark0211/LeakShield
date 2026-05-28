@@ -1,4 +1,4 @@
-"""Main system tray application for IP_cover."""
+"""Main system tray application for LeakShield."""
 
 import logging
 import threading
@@ -53,9 +53,9 @@ class IPCoverApp:
         }
 
         self._icon = pystray.Icon(
-            "IP_cover",
+            "LeakShield",
             self._icons["gray"],
-            "IP_cover - 初始化中...",
+            "LeakShield - 初始化中...",
             menu=self._build_menu(),
         )
 
@@ -111,7 +111,7 @@ class IPCoverApp:
 
     def run(self):
         """Start the application."""
-        self.logger.info("IP_cover started")
+        self.logger.info("LeakShield started")
 
         # Start monitoring thread
         self._monitor_thread = threading.Thread(target=self._monitor_loop, daemon=True)
@@ -144,7 +144,7 @@ class IPCoverApp:
         }.get(result["status"], "gray")
 
         self._icon.icon = self._icons[icon_color]
-        self._icon.title = f"IP_cover - {result['reason'][:50]}"
+        self._icon.title = f"LeakShield - {result['reason'][:50]}"
 
         # Run protection
         protection = self.protector.check_and_protect(result)
@@ -221,7 +221,7 @@ class IPCoverApp:
         self.logger.info("Opened web detection page")
 
     def _action_quit(self, icon, item):
-        self.logger.info("IP_cover shutting down")
+        self.logger.info("LeakShield shutting down")
         if self.protector.is_kill_switch_active:
             self.logger.warning("Kill Switch still active on exit!")
         icon.stop()

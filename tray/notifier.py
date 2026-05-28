@@ -34,14 +34,14 @@ def notify(title: str, message: str, level: str = "info") -> None:
 
 def notify_leak(proxy_ip: Optional[str], direct_ip: Optional[str], reason: str) -> None:
     """Send a leak detection notification."""
-    title = "IP_cover - 检测到IP泄漏！"
+    title = "LeakShield - 检测到IP泄漏！"
     message = f"{reason}\n代理IP: {proxy_ip or 'N/A'}\n直连IP: {direct_ip or 'N/A'}"
     notify(title, message, level="danger")
 
 
 def notify_warning(reason: str) -> None:
     """Send a warning notification."""
-    title = "IP_cover - 警告"
+    title = "LeakShield - 警告"
     notify(title, reason, level="warning")
 
 
