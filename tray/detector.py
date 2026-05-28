@@ -1,6 +1,7 @@
 """IP leak detection module."""
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Optional
 
@@ -35,31 +36,69 @@ class IPDetector:
 
     def get_proxy_ip(self) -> Optional[str]:
         """Get IP as seen through the proxy."""
+        # Try international service through proxy
         try:
             resp = requests.get(
                 self.config["ip_api_url"],
                 proxies={"http": self._proxy_url, "https": self._proxy_url},
-                timeout=10,
+                timeout=8,
             )
             resp.raise_for_status()
             return resp.json().get("ip")
+        except Exception:
+            pass
+        # Fallback to domestic service through proxy
+        try:
+            resp = requests.get(
+                "https://ip.3322.net",
+                proxies={"http": self._proxy_url, "https": self._proxy_url},
+                timeout=8,
+            )
+            ip = resp.text.strip()
+            if re.match(r"^\d+\.\d+\.\d+\.\d+$", ip):
+                return ip
         except Exception as e:
             logger.warning(f"Failed to get proxy IP: {e}")
-            return None
+        return None
 
     def get_direct_ip(self) -> Optional[str]:
         """Get IP with direct connection (no proxy)."""
+        # Try international service directly
         try:
             resp = requests.get(
                 self.config["ip_api_url"],
                 proxies={"http": None, "https": None},
-                timeout=10,
+                timeout=8,
             )
             resp.raise_for_status()
             return resp.json().get("ip")
+        except Exception:
+            pass
+        # Fallback to domestic service (works in China without proxy)
+        try:
+            resp = requests.get(
+                "https://ip.3322.net",
+                proxies={"http": None, "https": None},
+                timeout=8,
+            )
+            ip = resp.text.strip()
+            if re.match(r"^\d+\.\d+\.\d+\.\d+$", ip):
+                return ip
+        except Exception:
+            pass
+        # Try another domestic service
+        try:
+            resp = requests.get(
+                "https://myip.ipip.net",
+                proxies={"http": None, "https": None},
+                timeout=8,
+            )
+            match = re.search(r"(\d+\.\d+\.\d+\.\d+)", resp.text)
+            if match:
+                return match.group(1)
         except Exception as e:
             logger.warning(f"Failed to get direct IP: {e}")
-            return None
+        return None
 
     def get_geo_info(self, ip: str) -> Optional[IPInfo]:
         """Get geolocation info for an IP. Tries multiple APIs."""

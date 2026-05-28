@@ -411,10 +411,45 @@ function revealGeoRows(){
 
 /* ========== DETECTION FUNCTIONS ========== */
 async function fetchIP(){
-  const res=await fetch('https://api.ipify.org?format=json');
-  if(!res.ok) throw new Error('ipify HTTP '+res.status);
-  const data=await res.json();
-  return data.ip;
+  // Try international service first (works with proxy)
+  try{
+    const res=await fetch('https://api.ipify.org?format=json',{timeout:5000});
+    if(res.ok){
+      const data=await res.json();
+      return data.ip;
+    }
+  }catch(e){}
+  // Fallback to domestic service (works without proxy in China)
+  try{
+    const res=await fetch('https://ip.3322.net',{timeout:5000});
+    if(res.ok){
+      const text=await res.text();
+      const ip=text.trim();
+      if(/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return ip;
+    }
+  }catch(e){}
+  throw new Error('所有IP检测服务不可用');
+}
+
+async function fetchDirectIP(){
+  // Get real direct IP using domestic service (no proxy)
+  try{
+    const res=await fetch('https://ip.3322.net',{timeout:5000});
+    if(res.ok){
+      const text=await res.text();
+      const ip=text.trim();
+      if(/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return ip;
+    }
+  }catch(e){}
+  try{
+    const res=await fetch('https://myip.ipip.net',{timeout:5000});
+    if(res.ok){
+      const text=await res.text();
+      const match=text.match(/(\d+\.\d+\.\d+\.\d+)/);
+      if(match) return match[1];
+    }
+  }catch(e){}
+  throw new Error('无法获取直连IP');
 }
 
 async function fetchGeo(ip){
@@ -493,18 +528,30 @@ function detectWebRTC(){
 }
 
 async function detectDNSLeak(){
+  const q=encodeURIComponent('google.com');
+  // Try Cloudflare DoH first
   try{
-    const q=encodeURIComponent('google.com');
     const res=await fetch('https://cloudflare-dns.com/dns-query?name='+q+'&type=A',{
-      headers:{'Accept':'application/dns-json'}
+      headers:{'Accept':'application/dns-json'},timeout:5000
     });
-    if(!res.ok) return {ok:false,error:'HTTP '+res.status};
-    const data=await res.json();
-    const answers=(data.Answer||[]).map(a=>a.data).filter(d=>/^\d+\.\d+\.\d+\.\d+$/.test(d));
-    return {ok:true,answers};
-  }catch(e){
-    return {ok:false,error:e.message};
-  }
+    if(res.ok){
+      const data=await res.json();
+      const answers=(data.Answer||[]).map(a=>a.data).filter(d=>/^\d+\.\d+\.\d+\.\d+$/.test(d));
+      return {ok:true,answers,provider:'Cloudflare DoH'};
+    }
+  }catch(e){}
+  // Fallback to Tencent DoH (domestic, works in China)
+  try{
+    const res=await fetch('https://doh.pub/dns-query?name='+q+'&type=A',{
+      headers:{'Accept':'application/dns-json'},timeout:5000
+    });
+    if(res.ok){
+      const data=await res.json();
+      const answers=(data.Answer||[]).map(a=>a.data).filter(d=>/^\d+\.\d+\.\d+\.\d+$/.test(d));
+      return {ok:true,answers,provider:'腾讯DoH'};
+    }
+  }catch(e){}
+  return {ok:false,error:'所有DoH服务不可用'};
 }
 
 /* ========== MAIN ORCHESTRATOR ========== */
@@ -546,15 +593,15 @@ async function runDetection(){
   }
   await sleep(300);
 
-  // 2. Fetch direct IP (NOTE: browser cannot bypass system proxy - this uses the same connection)
+  // 2. Fetch direct IP using domestic service (may show real IP without proxy)
   setBadge('badgeDirect','scanning','扫描中');
   try{
-    directIP=await fetchIP();
-    typewriter(document.getElementById('directInfo'),directIP+' (浏览器连接)',30);
-    setBadge('badgeDirect','warning','受限');
-    document.getElementById('cardDirect').classList.add('warning');
+    directIP=await fetchDirectIP();
+    typewriter(document.getElementById('directInfo'),directIP,30);
+    setBadge('badgeDirect','safe','已获取');
+    document.getElementById('cardDirect').classList.add('safe');
   }catch(e){
-    document.getElementById('directInfo').textContent='不可用（请使用托盘程序检测直连IP）';
+    document.getElementById('directInfo').textContent='不可用: '+e.message;
     setBadge('badgeDirect','warning','不可用');
     document.getElementById('cardDirect').classList.add('warning');
     directIP=null;
@@ -599,7 +646,7 @@ async function runDetection(){
   dnsLeak=await detectDNSLeak();
   if(dnsLeak.ok){
     if(dnsLeak.answers.length>0){
-      document.getElementById('dnsInfo').innerHTML='DoH解析结果: <span class="text-safe">'+dnsLeak.answers.join(', ')+'</span><br><span class="text-dim">Cloudflare DoH 可访问。完整DNS泄漏检测请使用托盘程序。</span>';
+      document.getElementById('dnsInfo').innerHTML='DoH解析结果: <span class="text-safe">'+dnsLeak.answers.join(', ')+'</span><br><span class="text-dim">'+dnsLeak.provider+' 可访问。完整DNS泄漏检测请使用托盘程序。</span>';
       setBadge('badgeDNS','safe','DoH正常');
       document.getElementById('cardDNS').classList.add('safe');
     }else{
