@@ -62,7 +62,7 @@ body{
 
 /* ========== CONTAINER ========== */
 .container{
-  position:relative;z-index:1;max-width:720px;margin:0 auto;padding:40px 20px 60px;
+  position:relative;z-index:1;max-width:900px;margin:0 auto;padding:40px 20px 60px;
 }
 
 /* ========== HEADER ========== */
@@ -144,7 +144,7 @@ header{text-align:center;margin-bottom:40px}
 }
 
 /* ========== RESULTS ========== */
-.results{display:flex;flex-direction:column;gap:20px}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .results.hidden{display:none}
 
 /* ========== CARD ========== */
@@ -161,6 +161,7 @@ header{text-align:center;margin-bottom:40px}
 .card.safe{border-left-color:var(--green)}
 .card.warning{border-left-color:var(--amber)}
 .card.danger{border-left-color:var(--red)}
+.card-full{grid-column:1/-1}
 
 /* Scan-line overlay */
 .card::after{
@@ -227,6 +228,7 @@ header{text-align:center;margin-bottom:40px}
 
 /* ========== ADVICE PANEL ========== */
 .advice{
+  grid-column:1/-1;
   margin-top:10px;padding:18px 20px;
   border:1px solid rgba(0,240,255,0.15);border-radius:4px;
   background:rgba(0,240,255,0.03);font-size:0.85rem;line-height:1.7;
@@ -247,6 +249,9 @@ header{text-align:center;margin-bottom:40px}
 .mt-2{margin-top:8px}
 
 /* ========== RESPONSIVE ========== */
+@media(max-width:768px){
+  .results{grid-template-columns:1fr}
+}
 @media(max-width:480px){
   .container{padding:24px 14px 40px}
   .scan-btn{padding:14px 32px;font-size:0.95rem;letter-spacing:3px}
@@ -347,7 +352,7 @@ header{text-align:center;margin-bottom:40px}
     </div>
 
     <!-- Card: Geo Details -->
-    <div class="card" id="cardGeo" style="animation-delay:0.3s">
+    <div class="card card-full" id="cardGeo" style="animation-delay:0.3s">
       <div class="card-header">
         <span class="card-icon">&#9670;</span>
         <span class="card-title">出口节点详情</span>
