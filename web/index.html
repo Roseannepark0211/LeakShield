@@ -276,11 +276,11 @@ header{text-align:center;margin-bottom:40px}
 <div class="container">
   <header>
     <h1 class="glitch" data-text="IP_cover">IP_cover</h1>
-    <p class="subtitle">NETWORK SECURITY SCANNER</p>
+    <p class="subtitle">网络安全扫描器</p>
   </header>
 
   <button id="btnScan" class="scan-btn">
-    <span class="scan-btn-text">INITIATE SCAN</span>
+    <span class="scan-btn-text">开始扫描</span>
     <span class="scan-btn-sweep"></span>
   </button>
 
@@ -290,8 +290,8 @@ header{text-align:center;margin-bottom:40px}
     <div class="card" id="cardProxy" style="animation-delay:0.05s">
       <div class="card-header">
         <span class="card-icon">&#9670;</span>
-        <span class="card-title">PROXY EXIT IP</span>
-        <span class="badge" id="badgeProxy">STANDBY</span>
+        <span class="card-title">代理出口IP</span>
+        <span class="badge" id="badgeProxy">待命</span>
       </div>
       <div class="card-body">
         <div class="ip-display" id="proxyInfo">--</div>
@@ -302,8 +302,8 @@ header{text-align:center;margin-bottom:40px}
     <div class="card" id="cardDirect" style="animation-delay:0.1s">
       <div class="card-header">
         <span class="card-icon">&#9670;</span>
-        <span class="card-title">DIRECT IP</span>
-        <span class="badge" id="badgeDirect">STANDBY</span>
+        <span class="card-title">直连IP</span>
+        <span class="badge" id="badgeDirect">待命</span>
       </div>
       <div class="card-body">
         <div class="ip-display" id="directInfo">--</div>
@@ -314,8 +314,8 @@ header{text-align:center;margin-bottom:40px}
     <div class="card" id="cardLeak" style="animation-delay:0.15s">
       <div class="card-header">
         <span class="card-icon">&#9670;</span>
-        <span class="card-title">IP LEAK STATUS</span>
-        <span class="badge" id="badgeLeak">STANDBY</span>
+        <span class="card-title">IP泄漏状态</span>
+        <span class="badge" id="badgeLeak">待命</span>
       </div>
       <div class="card-body">
         <div class="ip-display" id="leakInfo">--</div>
@@ -326,8 +326,8 @@ header{text-align:center;margin-bottom:40px}
     <div class="card" id="cardDNS" style="animation-delay:0.2s">
       <div class="card-header">
         <span class="card-icon">&#9670;</span>
-        <span class="card-title">DNS LEAK CHECK</span>
-        <span class="badge" id="badgeDNS">STANDBY</span>
+        <span class="card-title">DNS泄漏检测</span>
+        <span class="badge" id="badgeDNS">待命</span>
       </div>
       <div class="card-body">
         <div class="ip-display" id="dnsInfo">--</div>
@@ -338,8 +338,8 @@ header{text-align:center;margin-bottom:40px}
     <div class="card" id="cardWebRTC" style="animation-delay:0.25s">
       <div class="card-header">
         <span class="card-icon">&#9670;</span>
-        <span class="card-title">WEBRTC LEAK CHECK</span>
-        <span class="badge" id="badgeWebRTC">STANDBY</span>
+        <span class="card-title">WebRTC泄漏检测</span>
+        <span class="badge" id="badgeWebRTC">待命</span>
       </div>
       <div class="card-body">
         <div class="ip-display" id="webrtcInfo">--</div>
@@ -350,7 +350,7 @@ header{text-align:center;margin-bottom:40px}
     <div class="card" id="cardGeo" style="animation-delay:0.3s">
       <div class="card-header">
         <span class="card-icon">&#9670;</span>
-        <span class="card-title">EXIT NODE DETAILS</span>
+        <span class="card-title">出口节点详情</span>
       </div>
       <div class="card-body">
         <div class="geo-matrix" id="geoDetails"></div>
@@ -487,7 +487,7 @@ async function runDetection(){
 
   if(btn.classList.contains('scanning')) return;
   btn.classList.add('scanning');
-  btn.querySelector('.scan-btn-text').textContent='SCANNING...';
+  btn.querySelector('.scan-btn-text').textContent='扫描中...';
   advice.classList.add('hidden');
   advice.className='advice hidden';
 
@@ -504,106 +504,106 @@ async function runDetection(){
   const issues=[];
 
   // 1. Fetch proxy exit IP
-  setBadge('badgeProxy','scanning','SCANNING');
+  setBadge('badgeProxy','scanning','扫描中');
   try{
     proxyIP=await fetchIP();
     typewriter(document.getElementById('proxyInfo'),proxyIP,30);
-    setBadge('badgeProxy','safe','DETECTED');
+    setBadge('badgeProxy','safe','已获取');
     document.getElementById('cardProxy').classList.add('safe');
   }catch(e){
-    document.getElementById('proxyInfo').textContent='FAILED: '+e.message;
-    setBadge('badgeProxy','danger','ERROR');
+    document.getElementById('proxyInfo').textContent='获取失败: '+e.message;
+    setBadge('badgeProxy','danger','错误');
     document.getElementById('cardProxy').classList.add('danger');
-    issues.push('Could not determine exit IP.');
+    issues.push('无法获取出口IP。');
   }
   await sleep(300);
 
   // 2. Fetch direct IP (NOTE: browser cannot bypass system proxy - this uses the same connection)
-  setBadge('badgeDirect','scanning','SCANNING');
+  setBadge('badgeDirect','scanning','扫描中');
   try{
     directIP=await fetchIP();
-    typewriter(document.getElementById('directInfo'),directIP+' (via browser connection)',30);
-    setBadge('badgeDirect','warning','LIMITED');
+    typewriter(document.getElementById('directInfo'),directIP+' (浏览器连接)',30);
+    setBadge('badgeDirect','warning','受限');
     document.getElementById('cardDirect').classList.add('warning');
   }catch(e){
-    document.getElementById('directInfo').textContent='UNAVAILABLE (use tray app for direct IP check)';
-    setBadge('badgeDirect','warning','N/A');
+    document.getElementById('directInfo').textContent='不可用（请使用托盘程序检测直连IP）';
+    setBadge('badgeDirect','warning','不可用');
     document.getElementById('cardDirect').classList.add('warning');
     directIP=null;
   }
   await sleep(300);
 
   // 3. Compare IPs for leak
-  setBadge('badgeLeak','scanning','ANALYZING');
+  setBadge('badgeLeak','scanning','分析中');
   if(proxyIP&&directIP){
     if(proxyIP===directIP){
       leakDetected=true;
-      document.getElementById('leakInfo').innerHTML='<span class="text-danger">LEAK DETECTED</span> -- Direct IP matches proxy IP';
-      setBadge('badgeLeak','danger','LEAK');
+      document.getElementById('leakInfo').innerHTML='<span class="text-danger">检测到泄漏</span> — 直连IP与代理IP相同';
+      setBadge('badgeLeak','danger','泄漏');
       document.getElementById('cardLeak').classList.add('danger');
-      issues.push('Your real IP matches the proxy exit IP. Your VPN/proxy may not be active.');
+      issues.push('你的真实IP与代理出口IP相同，VPN/代理可能未生效。');
     }else{
-      document.getElementById('leakInfo').innerHTML='<span class="text-safe">NO LEAK</span> -- IPs differ';
-      setBadge('badgeLeak','safe','SECURE');
+      document.getElementById('leakInfo').innerHTML='<span class="text-safe">无泄漏</span> — IP不同';
+      setBadge('badgeLeak','safe','安全');
       document.getElementById('cardLeak').classList.add('safe');
     }
   }else if(proxyIP&&!directIP){
-    document.getElementById('leakInfo').innerHTML='<span class="text-safe">NO LEAK</span> -- Direct IP blocked by proxy';
-    setBadge('badgeLeak','safe','SECURE');
+    document.getElementById('leakInfo').innerHTML='<span class="text-safe">无泄漏</span> — 直连被代理阻断';
+    setBadge('badgeLeak','safe','安全');
     document.getElementById('cardLeak').classList.add('safe');
   }else{
-    document.getElementById('leakInfo').textContent='Unable to determine';
-    setBadge('badgeLeak','warning','UNKNOWN');
+    document.getElementById('leakInfo').textContent='无法判断';
+    setBadge('badgeLeak','warning','未知');
     document.getElementById('cardLeak').classList.add('warning');
   }
   await sleep(300);
 
   // 4. DNS leak check (tests DoH connectivity; full DNS leak detection requires tray app)
-  setBadge('badgeDNS','scanning','SCANNING');
+  setBadge('badgeDNS','scanning','扫描中');
   dnsLeak=await detectDNSLeak();
   if(dnsLeak.ok){
     if(dnsLeak.answers.length>0){
-      document.getElementById('dnsInfo').innerHTML='DoH resolved: <span class="text-safe">'+dnsLeak.answers.join(', ')+'</span><br><span class="text-dim">Cloudflare DoH is accessible. For full DNS leak detection, use the tray app.</span>';
-      setBadge('badgeDNS','safe','DOH OK');
+      document.getElementById('dnsInfo').innerHTML='DoH解析结果: <span class="text-safe">'+dnsLeak.answers.join(', ')+'</span><br><span class="text-dim">Cloudflare DoH 可访问。完整DNS泄漏检测请使用托盘程序。</span>';
+      setBadge('badgeDNS','safe','DoH正常');
       document.getElementById('cardDNS').classList.add('safe');
     }else{
-      document.getElementById('dnsInfo').innerHTML='<span class="text-warning">No A records returned</span>';
-      setBadge('badgeDNS','warning','EMPTY');
+      document.getElementById('dnsInfo').innerHTML='<span class="text-warning">未返回A记录</span>';
+      setBadge('badgeDNS','warning','空');
       document.getElementById('cardDNS').classList.add('warning');
     }
   }else{
-    document.getElementById('dnsInfo').innerHTML='<span class="text-warning">DoH check failed: '+dnsLeak.error+'</span>';
-    setBadge('badgeDNS','warning','ERROR');
+    document.getElementById('dnsInfo').innerHTML='<span class="text-warning">DoH检测失败: '+dnsLeak.error+'</span>';
+    setBadge('badgeDNS','warning','错误');
     document.getElementById('cardDNS').classList.add('warning');
-    issues.push('DNS over HTTPS check failed.');
+    issues.push('DNS over HTTPS 检测失败。');
   }
   await sleep(300);
 
   // 5. WebRTC leak check
-  setBadge('badgeWebRTC','scanning','SCANNING');
+  setBadge('badgeWebRTC','scanning','扫描中');
   try{
     webrtcIPs=await detectWebRTC();
     if(webrtcIPs.size===0){
-      document.getElementById('webrtcInfo').innerHTML='<span class="text-safe">No IPs exposed via WebRTC</span>';
-      setBadge('badgeWebRTC','safe','SECURE');
+      document.getElementById('webrtcInfo').innerHTML='<span class="text-safe">WebRTC未暴露IP</span>';
+      setBadge('badgeWebRTC','safe','安全');
       document.getElementById('cardWebRTC').classList.add('safe');
     }else{
       const ipArr=[...webrtcIPs];
       const exposed=ipArr.filter(ip=>ip!==proxyIP);
       if(exposed.length>0){
-        document.getElementById('webrtcInfo').innerHTML='Exposed: <span class="text-danger">'+ipArr.join(', ')+'</span>';
-        setBadge('badgeWebRTC','danger','LEAK');
+        document.getElementById('webrtcInfo').innerHTML='暴露IP: <span class="text-danger">'+ipArr.join(', ')+'</span>';
+        setBadge('badgeWebRTC','danger','泄漏');
         document.getElementById('cardWebRTC').classList.add('danger');
-        issues.push('WebRTC exposed local/public IPs: '+exposed.join(', '));
+        issues.push('WebRTC暴露了本地/公网IP: '+exposed.join(', '));
       }else{
-        document.getElementById('webrtcInfo').innerHTML='IPs match proxy: <span class="text-safe">'+ipArr.join(', ')+'</span>';
-        setBadge('badgeWebRTC','safe','MATCH');
+        document.getElementById('webrtcInfo').innerHTML='IP与代理匹配: <span class="text-safe">'+ipArr.join(', ')+'</span>';
+        setBadge('badgeWebRTC','safe','匹配');
         document.getElementById('cardWebRTC').classList.add('safe');
       }
     }
   }catch(e){
-    document.getElementById('webrtcInfo').innerHTML='<span class="text-warning">WebRTC unavailable: '+e.message+'</span>';
-    setBadge('badgeWebRTC','warning','N/A');
+    document.getElementById('webrtcInfo').innerHTML='<span class="text-warning">WebRTC不可用: '+e.message+'</span>';
+    setBadge('badgeWebRTC','warning','不可用');
     document.getElementById('cardWebRTC').classList.add('warning');
   }
   await sleep(300);
@@ -614,20 +614,20 @@ async function runDetection(){
       const geo=await fetchGeo(proxyIP);
       const geoEl=document.getElementById('geoDetails');
       const rows=[
-        ['COUNTRY',(geo.country||'--')+(geo.countryCode?' ('+geo.countryCode+')':'')],
-        ['REGION',geo.regionName||'--'],
-        ['CITY',geo.city||'--'],
+        ['国家',(geo.country||'--')+(geo.countryCode?' ('+geo.countryCode+')':'')],
+        ['地区',geo.regionName||'--'],
+        ['城市',geo.city||'--'],
         ['ISP',geo.isp||'--'],
-        ['ORG',geo.org||'--'],
+        ['组织',geo.org||'--'],
         ['AS',geo.as||'--'],
-        ['QUERY IP',geo.query||proxyIP]
+        ['查询IP',geo.query||proxyIP]
       ];
       geoEl.innerHTML=rows.map(([k,v])=>
         '<div class="geo-row"><span class="geo-label">'+k+'</span><span class="geo-value">'+v+'</span></div>'
       ).join('');
       setTimeout(revealGeoRows,100);
     }catch(e){
-      document.getElementById('geoDetails').innerHTML='<div class="geo-row reveal"><span class="geo-label">ERROR</span><span class="geo-value text-danger">'+e.message+'</span></div>';
+      document.getElementById('geoDetails').innerHTML='<div class="geo-row reveal"><span class="geo-label">错误</span><span class="geo-value text-danger">'+e.message+'</span></div>';
     }
   }
 
@@ -635,20 +635,20 @@ async function runDetection(){
   advice.classList.remove('hidden');
   if(issues.length>0){
     advice.className='advice danger';
-    advice.innerHTML='<div class="advice-title text-danger">[!] ISSUES DETECTED</div>'+
+    advice.innerHTML='<div class="advice-title text-danger">[!] 发现问题</div>'+
       issues.map(i=>'&gt; '+i).join('<br>')+'<br><br>'+
-      '<span class="text-dim">Recommendation: Verify your VPN/proxy is active and configured correctly. Disable WebRTC in your browser if possible.</span>';
+      '<span class="text-dim">建议：检查VPN/代理是否正常运行并在正确配置中。如可能，在浏览器中禁用WebRTC。</span>';
   }else if(proxyIP){
     advice.className='advice safe';
-    advice.innerHTML='<div class="advice-title text-safe">[+] ALL CLEAR</div>'+
-      '&gt; Exit IP: '+proxyIP+'<br>'+
-      '&gt; No IP, DNS, or WebRTC leaks detected.<br><br>'+
-      '<span class="text-dim">Your connection appears secure.</span>';
+    advice.innerHTML='<div class="advice-title text-safe">[+] 全部正常</div>'+
+      '&gt; 出口IP: '+proxyIP+'<br>'+
+      '&gt; 未检测到IP、DNS或WebRTC泄漏。<br><br>'+
+      '<span class="text-dim">你的连接看起来是安全的。</span>';
   }
 
   // Reset button
   btn.classList.remove('scanning');
-  btn.querySelector('.scan-btn-text').textContent='INITIATE SCAN';
+  btn.querySelector('.scan-btn-text').textContent='开始扫描';
 }
 
 // Init
