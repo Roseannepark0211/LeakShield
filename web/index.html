@@ -250,6 +250,55 @@ header{text-align:center;margin-bottom:40px}
 .text-dim{color:var(--text-dim)}
 .mt-2{margin-top:8px}
 
+/* ========== CONTROL PANEL ========== */
+.control-panel{
+  background:var(--card-bg);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(0,240,255,0.15);
+  border-radius:6px;padding:20px;
+  margin-bottom:24px;
+}
+.control-title{
+  font-size:0.8rem;letter-spacing:3px;color:var(--text-dim);
+  text-transform:uppercase;margin-bottom:16px;
+}
+.control-row{
+  display:flex;gap:12px;flex-wrap:wrap;
+}
+.ctrl-btn{
+  flex:1;min-width:140px;
+  background:rgba(0,240,255,0.05);
+  border:1px solid rgba(0,240,255,0.2);
+  border-radius:6px;padding:14px 16px;
+  cursor:pointer;transition:all 0.2s;
+  display:flex;align-items:center;gap:10px;
+  font-family:inherit;font-size:0.85rem;
+  color:var(--text);
+}
+.ctrl-btn:hover{
+  background:rgba(0,240,255,0.1);
+  border-color:var(--cyan);
+  box-shadow:0 0 12px rgba(0,240,255,0.2);
+}
+.ctrl-btn.active{
+  border-color:var(--green);
+  background:rgba(0,255,136,0.1);
+}
+.ctrl-btn.active .ctrl-status{color:var(--green)}
+.ctrl-icon{color:var(--cyan);font-size:1rem}
+.ctrl-label{flex:1;text-align:left}
+.ctrl-status{
+  font-size:0.7rem;letter-spacing:1px;
+  color:var(--text-dim);text-transform:uppercase;
+}
+.control-info{
+  margin-top:12px;display:flex;gap:16px;
+  font-size:0.75rem;color:var(--text-dim);
+}
+.api-status{color:var(--amber)}
+.api-status.connected{color:var(--green)}
+.proxy-info{color:var(--cyan)}
+
 /* ========== RESPONSIVE ========== */
 @media(max-width:768px){
   .results{grid-template-columns:1fr}
@@ -290,6 +339,27 @@ header{text-align:center;margin-bottom:40px}
     <span class="scan-btn-text">开始扫描</span>
     <span class="scan-btn-sweep"></span>
   </button>
+
+  <!-- Control Panel -->
+  <div class="control-panel" id="controlPanel">
+    <div class="control-title">防护控制</div>
+    <div class="control-row">
+      <button class="ctrl-btn" id="btnKillSwitch" onclick="toggleKillSwitch()">
+        <span class="ctrl-icon">&#9670;</span>
+        <span class="ctrl-label">Kill Switch</span>
+        <span class="ctrl-status" id="ksStatus">关闭</span>
+      </button>
+      <button class="ctrl-btn" id="btnProxyChain" onclick="toggleProxyChain()">
+        <span class="ctrl-icon">&#9670;</span>
+        <span class="ctrl-label">代理链</span>
+        <span class="ctrl-status" id="chainStatus">关闭</span>
+      </button>
+    </div>
+    <div class="control-info">
+      <span id="apiStatus" class="api-status">连接中...</span>
+      <span id="proxyInfo" class="proxy-info"></span>
+    </div>
+  </div>
 
   <div id="results" class="results hidden">
 
@@ -389,6 +459,9 @@ header{text-align:center;margin-bottom:40px}
 })();
 
 /* ========== HELPERS ========== */
+const API_BASE='http://127.0.0.1:18088';
+let apiConnected=false;
+
 function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
 
 function typewriter(el,text,speed){
@@ -415,6 +488,106 @@ function revealGeoRows(){
     setTimeout(()=>r.classList.add('reveal'),i*80);
   });
 }
+
+/* ========== API CONTROL FUNCTIONS ========== */
+async function apiGet(path){
+  try{
+    const res=await fetch(API_BASE+path);
+    return await res.json();
+  }catch(e){
+    return null;
+  }
+}
+
+async function apiPost(path,body){
+  try{
+    const res=await fetch(API_BASE+path,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(body)
+    });
+    return await res.json();
+  }catch(e){
+    return null;
+  }
+}
+
+async function checkApiStatus(){
+  const status=await apiGet('/api/status');
+  const el=document.getElementById('apiStatus');
+  if(status){
+    apiConnected=true;
+    el.textContent='API 已连接';
+    el.classList.add('connected');
+    updateControlStatus(status);
+  }else{
+    apiConnected=false;
+    el.textContent='API 未连接 (请启动 api_server.py)';
+    el.classList.remove('connected');
+  }
+}
+
+function updateControlStatus(status){
+  const ksBtn=document.getElementById('btnKillSwitch');
+  const chainBtn=document.getElementById('btnProxyChain');
+  const ksStatus=document.getElementById('ksStatus');
+  const chainStatus=document.getElementById('chainStatus');
+  const proxyInfo=document.getElementById('proxyInfo');
+
+  if(status.kill_switch_active){
+    ksBtn.classList.add('active');
+    ksStatus.textContent='已启用';
+  }else{
+    ksBtn.classList.remove('active');
+    ksStatus.textContent='关闭';
+  }
+
+  if(status.proxy_chain_running){
+    chainBtn.classList.add('active');
+    chainStatus.textContent='运行中';
+  }else{
+    chainBtn.classList.remove('active');
+    chainStatus.textContent='关闭';
+  }
+
+  if(status.proxy_host&&status.proxy_port){
+    proxyInfo.textContent=`代理: ${status.proxy_host}:${status.proxy_port}`;
+  }
+}
+
+async function toggleKillSwitch(){
+  if(!apiConnected){alert('请先启动API服务器');return}
+  const status=await apiGet('/api/status');
+  if(!status)return;
+
+  if(status.kill_switch_active){
+    const res=await apiPost('/api/kill-switch',{action:'disable'});
+    if(res)alert(res.message);
+  }else{
+    const res=await apiPost('/api/kill-switch',{action:'enable'});
+    if(res)alert(res.message);
+  }
+  checkApiStatus();
+}
+
+async function toggleProxyChain(){
+  if(!apiConnected){alert('请先启动API服务器');return}
+  const status=await apiGet('/api/status');
+  if(!status)return;
+
+  if(status.proxy_chain_running){
+    const res=await apiPost('/api/proxy-chain',{action:'disable'});
+    if(res)alert(res.message);
+  }else{
+    const res=await apiPost('/api/proxy-chain',{action:'enable'});
+    if(res)alert(res.message);
+  }
+  checkApiStatus();
+}
+
+// Check API status on load
+checkApiStatus();
+setInterval(checkApiStatus,10000);
 
 /* ========== DETECTION FUNCTIONS ========== */
 async function fetchIP(){
