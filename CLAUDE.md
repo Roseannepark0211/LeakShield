@@ -4,20 +4,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-IP_cover — IP泄漏检测与防护工具，用于在使用代理工具时检测并防止真实IP泄漏。
+IP_cover — IP泄漏检测与防护工具，通过本地API服务器+网页界面提供跨平台检测和控制。
 
 ## Architecture
 
-- `tray/` — Windows系统托盘程序（Python + pystray），后台常驻监控
-- `web/` — 跨平台Web检测页面（单HTML文件），手机/平板手动检测
-- `tray/config.py` — 配置系统，支持 `config.json` 覆盖默认值
-- `tray/detector.py` — IP泄漏检测（代理IP vs 直连IP对比）
-- `tray/protector.py` — 保护层（Kill Switch / DNS检查 / 白名单）
-- `tray/firewall.py` — Windows防火墙规则管理
-- `tray/proxy_chain.py` — 本地代理链服务器
-- `tray/notifier.py` — Windows通知
-- `tray/logger_setup.py` — 日志配置
-- `tray/main.py` — 托盘程序入口
+```
+start.py              # 一键启动脚本
+tray/
+  api_server.py       # 本地HTTP API服务器 (端口18088)
+  detector.py         # IP泄漏检测核心
+  protector.py        # 保护层 (Kill Switch / DNS检查 / 白名单)
+  firewall.py         # Windows防火墙规则管理
+  proxy_chain.py      # 本地代理链服务器
+  config.py           # 配置系统
+  logger_setup.py     # 日志配置
+web/
+  index.html          # 网页检测界面 (含控制面板)
+```
 
 ## Commands
 
@@ -25,15 +28,25 @@ IP_cover — IP泄漏检测与防护工具，用于在使用代理工具时检�
 # 安装依赖
 pip install -r requirements.txt
 
-# 运行托盘程序
-python -m tray.main
+# 一键启动 (推荐)
+python start.py
+
+# 或分别启动
+python -m tray.api_server    # 启动API服务器
+start web/index.html          # 打开网页
 
 # 运行测试
 python -m pytest tests/ -v
-
-# 打开Web检测页面（浏览器直接打开）
-start web/index.html
 ```
+
+## API Endpoints
+
+- `GET /api/status` — 获取当前状态
+- `GET /api/detect` — 运行IP泄漏检测
+- `GET /api/details` — 获取最近检测详情
+- `POST /api/kill-switch` — 控制Kill Switch (action: enable/disable)
+- `POST /api/proxy-chain` — 控制代理链 (action: enable/disable)
+- `POST /api/whitelist` — 管理IP白名单
 
 ## Config
 
