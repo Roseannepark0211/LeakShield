@@ -66,6 +66,8 @@ class ProxyChainServer:
                 await self._handle_connect(reader, writer, target)
             else:
                 await self._handle_http(reader, writer, line, request_line)
+        except ValueError as e:
+            logger.warning(f"Malformed request: {e}")
         except Exception as e:
             logger.debug(f"Client handler error: {e}")
         finally:
@@ -111,6 +113,7 @@ class ProxyChainServer:
             writer.write(response_line)
             await writer.drain()
             upstream_writer.close()
+            await upstream_writer.wait_closed()
 
     async def _handle_http(
         self,
@@ -120,6 +123,7 @@ class ProxyChainServer:
         request_line_bytes: bytes,
     ) -> None:
         """Handle plain HTTP requests."""
+        upstream_writer = None
         try:
             upstream_reader, upstream_writer = await asyncio.wait_for(
                 asyncio.open_connection(self.upstream_host, self.upstream_port),
@@ -131,16 +135,25 @@ class ProxyChainServer:
             await writer.drain()
             return
 
-        upstream_writer.write(request_line_bytes)
+        try:
+            upstream_writer.write(request_line_bytes)
 
-        while True:
-            header = await asyncio.wait_for(reader.readline(), timeout=30)
-            upstream_writer.write(header)
-            if header == b"\r\n" or header == b"\n" or not header:
-                break
-        await upstream_writer.drain()
+            while True:
+                header = await asyncio.wait_for(reader.readline(), timeout=30)
+                upstream_writer.write(header)
+                if header == b"\r\n" or header == b"\n" or not header:
+                    break
+            await upstream_writer.drain()
 
-        await self._pipe(reader, writer, upstream_reader, upstream_writer)
+            await self._pipe(reader, writer, upstream_reader, upstream_writer)
+        except Exception as e:
+            logger.debug(f"HTTP handler error: {e}")
+            if upstream_writer:
+                try:
+                    upstream_writer.close()
+                    await upstream_writer.wait_closed()
+                except Exception:
+                    pass
 
     async def _pipe(
         self,
